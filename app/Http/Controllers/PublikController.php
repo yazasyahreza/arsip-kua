@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\LogAktivitas;
+use App\Models\MajelisTaklim;
+use App\Models\Masjid;
 use App\Models\Pernikahan;
+use App\Models\Wakaf;
 use App\Support\CaptchaSederhana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,7 +14,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 /**
- * Halaman publik (tanpa login, hanya melihat): pencarian data pernikahan.
+ * Halaman publik (tanpa login, hanya melihat).
  *
  * PENTING: semua query di sini sengaja memilih kolom satu per satu (select) agar
  * NIK, alamat pribadi, nomor seri, foto, wali, dan lokasi penyimpanan tidak pernah
@@ -106,6 +109,46 @@ class PublikController extends Controller
             'hasil' => $hasil,
             'nama' => $nama,
             'tanggal' => $data['tanggal_akad'] ?? '',
+        ]);
+    }
+
+    /** Daftar masjid, majelis taklim, atau wakaf. Data lembaga, bukan data pribadi. */
+    public function daftar(Request $request, string $jenis): View
+    {
+        $cari = $request->string('q')->trim()->toString();
+        $like = "%{$cari}%";
+
+        $query = match ($jenis) {
+            'masjid' => Masjid::query()
+                ->select('id', 'arsip_id', 'nama', 'jenis', 'alamat', 'desa', 'tahun_berdiri')
+                ->when($cari !== '', fn($q) => $q->where(fn($w) => $w
+                    ->where('nama', 'like', $like)->orWhere('desa', 'like', $like)->orWhere('alamat', 'like', $like)))
+                ->orderBy('nama'),
+
+            'majelis' => MajelisTaklim::query()
+                ->select('id', 'arsip_id', 'nama', 'pengasuh', 'alamat', 'desa', 'tahun_berdiri')
+                ->when($cari !== '', fn($q) => $q->where(fn($w) => $w
+                    ->where('nama', 'like', $like)->orWhere('pengasuh', 'like', $like)->orWhere('desa', 'like', $like)))
+                ->orderBy('nama'),
+
+            'wakaf' => Wakaf::query()
+                ->select('id', 'arsip_id', 'jenis_harta', 'peruntukan', 'desa', 'tgl_ikrar')
+                ->when($cari !== '', fn($q) => $q->where(fn($w) => $w
+                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)))
+                ->orderByDesc('tgl_ikrar')->orderByDesc('id'),
+        };
+
+        $data = $query
+            ->whereHas('arsip', fn($a) => $a->where('tampil_publik', true))
+            ->with(['arsip:id,kua_id', 'arsip.kua:id,nama'])
+            ->paginate(20)
+            ->withQueryString();
+
+        return view('publik.daftar', [
+            'jenis' => $jenis,
+            'judul' => ['masjid' => 'Masjid dan Musala', 'majelis' => 'Majelis Taklim', 'wakaf' => 'Wakaf'][$jenis],
+            'data' => $data,
+            'cari' => $cari,
         ]);
     }
 }

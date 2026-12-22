@@ -6,7 +6,6 @@ use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\PublikController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\KontakController;
 
 // Parameter {kategori} dan {arsip} dibatasi agar alamat yang salah langsung 404
 Route::pattern('kategori', 'nikah|wakaf|masjid|majelis');
@@ -22,8 +21,11 @@ Route::pattern('arsip', '[0-9]+');
 Route::controller(PublikController::class)->group(function () {
     Route::get('/', 'beranda')->name('beranda');
     Route::post('/cari-nikah', 'cariNikah')->name('publik.nikah');
+    Route::get('/data/{jenis}', 'daftar')
+        ->where('jenis', 'masjid|majelis|wakaf')
+        ->middleware('throttle:60,1')
+        ->name('publik.daftar');
 });
-Route::post('/kontak', [KontakController::class, 'kirim'])->name('publik.kontak');
 
 /*
 |--------------------------------------------------------------------------
