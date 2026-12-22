@@ -60,7 +60,6 @@
                         <p class="truncate text-xs text-gray-500">{{ $u->email }}</p>
                     </div>
                     <a href="{{ route('profile.edit') }}" class="block px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50">Profil saya</a>
-                    <a href="{{ route('beranda') }}" class="block px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50">Lihat halaman publik</a>
                     <form method="POST" action="{{ route('logout') }}" class="border-t border-gray-100">
                         @csrf
                         <button type="submit" class="block w-full px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50">Keluar</button>
@@ -91,7 +90,6 @@
             <p class="px-3 text-sm font-semibold text-white">{{ $u->name }}</p>
             <p class="px-3 pb-2 text-xs text-emerald-200/80">{{ $labelPeran }}</p>
             <a href="{{ route('profile.edit') }}" class="block rounded-lg px-3 py-2 text-sm text-emerald-100/80 hover:bg-white/10">Profil saya</a>
-            <a href="{{ route('beranda') }}" class="block rounded-lg px-3 py-2 text-sm text-emerald-100/80 hover:bg-white/10">Lihat halaman publik</a>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button type="submit" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-red-300 hover:bg-white/10">Keluar</button>

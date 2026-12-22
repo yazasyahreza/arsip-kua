@@ -395,4 +395,36 @@ class ArsipController extends Controller
 
         return $d;
     }
+
+    public function destroy(string $kategori, int $arsip): RedirectResponse
+    {
+        $model = $this->dapatDiubah($kategori)->findOrFail($arsip);
+
+        // Snapshot identitas untuk jejak audit (tanpa NIK dan data pribadi lain)
+        $lama = $model->only(['nomor_arsip', 'judul', 'lokasi_penyimpanan']) + ['kategori' => $kategori];
+
+        DB::transaction(function () use ($model) {
+            // Hapus eksplisit, tidak bergantung pada cascade di migrasi
+            $model->pengurus()->delete();
+
+            if ($p = $model->pernikahan) {
+                $p->calonPengantin()->delete();
+                $p->wali()->delete();
+                $p->delete();
+            }
+            if ($w = $model->wakaf) {
+                $w->pihak()->delete();
+                $w->delete();
+            }
+            $model->masjid()->delete();
+            $model->majelisTaklim()->delete();
+
+            $model->delete();
+        });
+
+        LogAktivitas::catat('hapus', 'arsip', $arsip, $lama, null);
+
+        return redirect()->route('arsip.index')
+            ->with('status', "Arsip {$lama['nomor_arsip']} berhasil dihapus.");
+    }
 }

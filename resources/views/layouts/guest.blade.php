@@ -18,7 +18,7 @@
             <div class="hidden lg:flex lg:w-1/2 flex-col justify-between bg-[#0F3D2E] garis-register p-12 text-white">
                 <a href="{{ route('beranda') }}" class="flex items-center gap-3">
                     <x-lambang class="h-11 w-11" />
-                    <span class="font-judul text-xl font-bold">Arsip KUA</span>
+                    <span class="font-judul text-xl font-bold">Arsip KUA Paiton</span>
                 </a>
 
                 <div>

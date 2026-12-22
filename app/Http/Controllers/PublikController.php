@@ -3,10 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LogAktivitas;
-use App\Models\MajelisTaklim;
-use App\Models\Masjid;
 use App\Models\Pernikahan;
-use App\Models\Wakaf;
 use App\Support\CaptchaSederhana;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,11 +11,13 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 /**
- * Halaman publik (tanpa login, hanya melihat).
+ * Halaman publik (tanpa login, hanya melihat): pencarian data pernikahan.
  *
  * PENTING: semua query di sini sengaja memilih kolom satu per satu (select) agar
  * NIK, alamat pribadi, nomor seri, foto, wali, dan lokasi penyimpanan tidak pernah
  * ikut dimuat ke halaman publik. Jangan ganti dengan "select semua kolom".
+ *
+ * Form kontak ada di KontakController.
  */
 class PublikController extends Controller
 {
@@ -49,8 +48,10 @@ class PublikController extends Controller
         $menit = 'cari-nikah-menit:' . $request->ip();
         $jam = 'cari-nikah-jam:' . $request->ip();
 
-        if (RateLimiter::tooManyAttempts($menit, self::BATAS_PER_MENIT)
-            || RateLimiter::tooManyAttempts($jam, self::BATAS_PER_JAM)) {
+        if (
+            RateLimiter::tooManyAttempts($menit, self::BATAS_PER_MENIT)
+            || RateLimiter::tooManyAttempts($jam, self::BATAS_PER_JAM)
+        ) {
             $detik = max(RateLimiter::availableIn($menit), RateLimiter::availableIn($jam));
 
             return redirect()->route('beranda')->withInput($request->except('jawaban'))->withErrors([
@@ -85,9 +86,9 @@ class PublikController extends Controller
 
         $hasil = Pernikahan::query()
             ->select('pernikahan.id', 'pernikahan.arsip_id', 'pernikahan.tgl_akad')
-            ->whereHas('arsip', fn ($a) => $a->where('tampil_publik', true))
-            ->whereHas('calonPengantin', fn ($c) => $c->where('nama', $nama)) // cocok persis, huruf besar-kecil diabaikan
-            ->when($data['tanggal_akad'] ?? null, fn ($q, $tgl) => $q->whereDate('tgl_akad', $tgl))
+            ->whereHas('arsip', fn($a) => $a->where('tampil_publik', true))
+            ->whereHas('calonPengantin', fn($c) => $c->where('nama', $nama)) // cocok persis, huruf besar-kecil diabaikan
+            ->when($data['tanggal_akad'] ?? null, fn($q, $tgl) => $q->whereDate('tgl_akad', $tgl))
             ->with([
                 'calonPengantin:id,pernikahan_id,peran,nama',
                 'arsip:id,kua_id',
@@ -105,46 +106,6 @@ class PublikController extends Controller
             'hasil' => $hasil,
             'nama' => $nama,
             'tanggal' => $data['tanggal_akad'] ?? '',
-        ]);
-    }
-
-    /** Daftar masjid, majelis taklim, atau wakaf. Data lembaga, bukan data pribadi. */
-    public function daftar(Request $request, string $jenis): View
-    {
-        $cari = $request->string('q')->trim()->toString();
-        $like = "%{$cari}%";
-
-        $query = match ($jenis) {
-            'masjid' => Masjid::query()
-                ->select('id', 'arsip_id', 'nama', 'jenis', 'alamat', 'desa', 'tahun_berdiri')
-                ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
-                    ->where('nama', 'like', $like)->orWhere('desa', 'like', $like)->orWhere('alamat', 'like', $like)))
-                ->orderBy('nama'),
-
-            'majelis' => MajelisTaklim::query()
-                ->select('id', 'arsip_id', 'nama', 'pengasuh', 'alamat', 'desa', 'tahun_berdiri')
-                ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
-                    ->where('nama', 'like', $like)->orWhere('pengasuh', 'like', $like)->orWhere('desa', 'like', $like)))
-                ->orderBy('nama'),
-
-            'wakaf' => Wakaf::query()
-                ->select('id', 'arsip_id', 'jenis_harta', 'peruntukan', 'desa', 'tgl_ikrar')
-                ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
-                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)))
-                ->orderByDesc('tgl_ikrar')->orderByDesc('id'),
-        };
-
-        $data = $query
-            ->whereHas('arsip', fn ($a) => $a->where('tampil_publik', true))
-            ->with(['arsip:id,kua_id', 'arsip.kua:id,nama'])
-            ->paginate(20)
-            ->withQueryString();
-
-        return view('publik.daftar', [
-            'jenis' => $jenis,
-            'judul' => ['masjid' => 'Masjid dan Musala', 'majelis' => 'Majelis Taklim', 'wakaf' => 'Wakaf'][$jenis],
-            'data' => $data,
-            'cari' => $cari,
         ]);
     }
 }

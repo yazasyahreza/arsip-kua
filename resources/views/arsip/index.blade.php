@@ -56,9 +56,6 @@
                                 <td class="px-4 py-3">
                                     <div class="flex gap-3">
                                         <a href="{{ route('arsip.show', ['kategori' => $s, 'arsip' => $a->id]) }}" class="text-indigo-700 underline">Lihat</a>
-                                        @if (auth()->user()->bisaMengelolaArsip() && auth()->user()->kua_id === $a->kua_id)
-                                            <a href="{{ route('arsip.edit', ['kategori' => $s, 'arsip' => $a->id]) }}" class="text-indigo-700 underline">Ubah</a>
-                                        @endif
                                     </div>
                                 </td>
                             </tr>

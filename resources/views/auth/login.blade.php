@@ -23,9 +23,6 @@
             <x-primary-button class="w-full py-3">Masuk</x-primary-button>
         </div>
 
-        <div class="mt-6 flex items-center justify-between text-sm">
-            <a class="text-emerald-700 hover:text-emerald-900 underline" href="{{ route('beranda') }}">Kembali ke pencarian</a>
-        </div>
         <p class="mt-4 text-xs text-gray-500">Lupa kata sandi? Hubungi Kepala KUA untuk mengaturnya ulang.</p>
     </form>
 </x-guest-layout>

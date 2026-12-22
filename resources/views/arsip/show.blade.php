@@ -1,7 +1,7 @@
 @php
     $saya = auth()->user();
     $bolehUbah = $saya->bisaMengelolaArsip() && $saya->kua_id === $arsip->kua_id;
-    $fmt = fn ($t) => $t ? $t->format('d/m/Y') : null;
+    $fmt = fn($t) => $t ? $t->format('d/m/Y') : null;
 @endphp
 <x-app-layout>
     <x-slot name="header">
@@ -9,13 +9,46 @@
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">
                 {{ $arsip->jenisArsip->nama }}: {{ $arsip->judul }}
             </h2>
-            <div class="flex gap-3">
+            <div class="flex gap-3" x-data="{ konfirmasiHapus: false }">
                 <a href="{{ route('arsip.index') }}" class="text-sm text-gray-600 underline self-center">Kembali</a>
                 @if ($bolehUbah)
                     <a href="{{ route('arsip.edit', ['kategori' => $kategori, 'arsip' => $arsip->id]) }}"
-                       class="inline-flex items-center px-4 py-2 bg-gray-800 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
+                        class="inline-flex items-center px-4 py-2 bg-gray-800 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-gray-700">
                         Ubah
                     </a>
+                    <button type="button" @click="konfirmasiHapus = true"
+                        class="inline-flex items-center px-4 py-2 bg-red-600 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700">
+                        Hapus
+                    </button>
+
+                    {{-- Dialog konfirmasi hapus permanen --}}
+                    <div x-show="konfirmasiHapus" x-cloak x-transition.opacity
+                        @keydown.escape.window="konfirmasiHapus = false"
+                        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                        <div @click.outside="konfirmasiHapus = false"
+                            class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                            <h3 class="text-lg font-semibold text-gray-900">Hapus arsip ini?</h3>
+                            <p class="mt-2 text-sm text-gray-600">
+                                Arsip <strong>{{ $arsip->nomor_arsip }}</strong> ({{ $arsip->judul }})
+                                beserta seluruh datanya akan dihapus <strong>permanen</strong>
+                                dan tidak bisa dipulihkan.
+                            </p>
+                            <form method="POST"
+                                action="{{ route('arsip.destroy', ['kategori' => $kategori, 'arsip' => $arsip->id]) }}"
+                                class="mt-6 flex justify-end gap-3">
+                                @csrf
+                                @method('DELETE')
+                                <button type="button" @click="konfirmasiHapus = false"
+                                    class="px-4 py-2 text-sm text-gray-600 rounded-md hover:bg-gray-100">
+                                    Batal
+                                </button>
+                                <button type="submit"
+                                    class="inline-flex items-center px-4 py-2 bg-red-600 rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-red-700">
+                                    Ya, hapus permanen
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 @endif
             </div>
         </div>

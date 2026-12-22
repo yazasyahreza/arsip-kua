@@ -4,11 +4,14 @@
 
     // Baris contoh pada gambar halaman register (hiasan saja, bukan data)
     $barisContoh = [[52, 40, false], [64, 48, false], [44, 56, false], [58, 46, true], [50, 38, false]];
+
+    // Error khusus form kontak (dipisah dari error form pencarian)
+    $errKontak = $errors->getBag('kontak');
 @endphp
 <x-publik-layout judul="Pencarian Data Pernikahan">
 
     {{-- Bagian utama: judul dan formulir di kiri, halaman buku register di kanan --}}
-    <section class="border-b border-[#0F3D2E]/15">
+    <section id="cari" class="scroll-mt-24 border-b border-[#0F3D2E]/15">
         <div class="max-w-6xl mx-auto px-4 py-12 lg:py-16 grid gap-14 lg:grid-cols-12 lg:items-center">
 
             <div class="lg:col-span-7">
@@ -20,7 +23,7 @@
                 </h1>
                 <p class="mt-5 max-w-xl text-lg leading-relaxed text-gray-700">
                     Cari catatan pernikahan dengan nama lengkap dan tanggal akad. Yang ditampilkan hanya
-                    nama mempelai, tanggal akad, dan tempat akad.
+                    nama mempelai, tanggal dan tempat akad.
                 </p>
 
                 <form method="POST" action="{{ route('publik.nikah') }}#hasil" autocomplete="off"
@@ -169,21 +172,21 @@
     @endif
 
     {{-- Ketentuan pencarian --}}
-    <section class="border-b border-[#0F3D2E]/15">
+    <section id="ketentuan" class="scroll-mt-24 border-b border-[#0F3D2E]/15">
         <div class="max-w-6xl mx-auto px-4 py-12">
             <h2 class="font-judul text-2xl font-bold text-[#0F3D2E]">Ketentuan pencarian</h2>
             <ol class="mt-8 grid gap-8 md:grid-cols-3">
                 <li class="border-t-2 border-[#0F3D2E] pt-4">
                     <span class="font-judul text-3xl font-bold text-[#B8860B]">1</span>
-                    <p class="mt-2 font-semibold text-gray-900">Yang tampil hanya nama dan tanggal akad</p>
-                    <p class="mt-1 text-sm leading-relaxed text-gray-600">NIK, alamat, dan data pribadi lain tidak
-                        pernah ditampilkan kepada umum.</p>
-                </li>
-                <li class="border-t-2 border-[#0F3D2E] pt-4">
-                    <span class="font-judul text-3xl font-bold text-[#B8860B]">2</span>
                     <p class="mt-2 font-semibold text-gray-900">Nama lengkap dan tanggal akad harus cocok</p>
                     <p class="mt-1 text-sm leading-relaxed text-gray-600">Pencarian dibatasi agar data pernikahan tidak
                         bisa ditelusuri sembarangan.</p>
+                </li>
+                <li class="border-t-2 border-[#0F3D2E] pt-4">
+                    <span class="font-judul text-3xl font-bold text-[#B8860B]">2</span>
+                    <p class="mt-2 font-semibold text-gray-900">Yang tampil hanya nama, tanggal dan tempat akad</p>
+                    <p class="mt-1 text-sm leading-relaxed text-gray-600">NIK, alamat, dan data pribadi lain tidak
+                        pernah ditampilkan kepada umum.</p>
                 </li>
                 <li class="border-t-2 border-[#0F3D2E] pt-4">
                     <span class="font-judul text-3xl font-bold text-[#B8860B]">3</span>
@@ -195,24 +198,80 @@
         </div>
     </section>
 
-    {{-- Data lembaga: seperti daftar isi --}}
-    <section>
-        <div class="max-w-6xl mx-auto px-4 py-12">
-            <h2 class="font-judul text-2xl font-bold text-[#0F3D2E]">Data lembaga</h2>
-            <p class="mt-1 text-sm text-gray-600">Daftar yang tercatat di arsip KUA, terbuka untuk dilihat.</p>
+    {{-- Kontak --}}
+    <section id="kontak" class="scroll-mt-24">
+        <div class="max-w-6xl mx-auto px-4 py-12 grid gap-10 lg:grid-cols-12">
+            <div class="lg:col-span-5">
+                <h2 class="font-judul text-2xl font-bold text-[#0F3D2E]">Hubungi KUA Paiton</h2>
+                <p class="mt-3 text-sm leading-relaxed text-gray-700">
+                    Ada pertanyaan tentang data di arsip atau perlu koreksi? Tulis pesan di sini dan KUA akan
+                    menerimanya lewat email.
+                </p>
+                <p class="mt-3 text-sm leading-relaxed text-gray-600">
+                    Mohon <strong>jangan</strong> mencantumkan NIK atau data pribadi sensitif di dalam pesan.
+                </p>
+            </div>
 
-            <div class="mt-6 border-t-2 border-[#0F3D2E]">
-                @foreach ([['masjid', 'Masjid dan Musala', 'Nama, alamat, dan tahun berdiri.'], ['majelis', 'Majelis Taklim', 'Nama, pengasuh, dan alamat.'], ['wakaf', 'Wakaf', 'Peruntukan, jenis harta, dan desa.']] as [$slug, $judulBaris, $deskripsi])
-                    <a href="{{ route('publik.daftar', $slug) }}"
-                        class="group flex items-baseline gap-4 border-b border-dashed border-[#0F3D2E]/30 px-2 py-5 transition hover:bg-[#0F3D2E]/[0.04]">
-                        <span
-                            class="font-judul text-xl font-bold text-[#0F3D2E] group-hover:underline">{{ $judulBaris }}</span>
-                        <span class="hidden flex-1 text-sm text-gray-600 sm:block">{{ $deskripsi }}</span>
-                        <span class="ml-auto whitespace-nowrap text-sm font-semibold text-[#1B6B4A]">Lihat daftar
-                            &rarr;</span>
-                    </a>
-                @endforeach
+            <div class="lg:col-span-7">
+                @if (session('kontak_status'))
+                    <div class="mb-4 rounded-md border-l-4 border-[#1B6B4A] bg-white p-4 text-sm text-gray-800">
+                        {{ session('kontak_status') }}
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('publik.kontak') }}" autocomplete="off"
+                    class="rounded-md border border-[#0F3D2E]/25 bg-white p-5 shadow-[5px_5px_0_0_rgba(15,61,46,0.12)]">
+                    @csrf
+
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                            <label for="pengirim" class="block text-sm font-semibold text-gray-800">Nama <span
+                                    class="text-red-600">*</span></label>
+                            <input id="pengirim" name="pengirim" type="text" value="{{ old('pengirim') }}"
+                                required class="{{ $kelasInput }}">
+                            <x-input-error :messages="$errKontak->get('pengirim')" class="mt-1" />
+                        </div>
+
+                        <div>
+                            <label for="email_kontak" class="block text-sm font-semibold text-gray-800">Email <span
+                                    class="text-red-600">*</span></label>
+                            <input id="email_kontak" name="email" type="email" value="{{ old('email') }}"
+                                required class="{{ $kelasInput }}">
+                            <x-input-error :messages="$errKontak->get('email')" class="mt-1" />
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="pesan" class="block text-sm font-semibold text-gray-800">Pesan <span
+                                    class="text-red-600">*</span></label>
+                            <textarea id="pesan" name="pesan" rows="5" required maxlength="1500" class="{{ $kelasInput }}">{{ old('pesan') }}</textarea>
+                            <x-input-error :messages="$errKontak->get('pesan')" class="mt-1" />
+                        </div>
+
+                        <div>
+                            <label for="jawaban_kontak"
+                                class="block text-sm font-semibold text-gray-800">{{ $pertanyaan }}
+                                <span class="text-red-600">*</span></label>
+                            <input id="jawaban_kontak" name="jawaban_kontak" type="text" inputmode="numeric"
+                                required placeholder="Jawaban" class="{{ $kelasInput }}">
+                            <x-input-error :messages="$errKontak->get('jawaban_kontak')" class="mt-1" />
+                        </div>
+
+                        {{-- Kolom jebakan robot: disembunyikan dari manusia --}}
+                        <div style="position:absolute;left:-9999px;top:-9999px;" aria-hidden="true">
+                            <label for="website">Jangan diisi</label>
+                            <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <button type="submit"
+                                class="inline-flex w-full items-center justify-center rounded-md bg-[#0F3D2E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1B6B4A] focus:outline-none focus:ring-2 focus:ring-[#1B6B4A] focus:ring-offset-2">
+                                Kirim pesan
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </section>
+
 </x-publik-layout>
