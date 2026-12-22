@@ -43,11 +43,6 @@
                         </a>
                     @endforeach
 
-                    @auth
-                        <a href="{{ route('dashboard') }}" class="ml-3 rounded-md bg-[#0F3D2E] px-4 py-2 font-semibold text-white transition hover:bg-[#1B6B4A]">Dashboard</a>
-                    @else
-                        <a href="{{ route('login') }}" class="ml-3 rounded-md bg-[#0F3D2E] px-4 py-2 font-semibold text-white transition hover:bg-[#1B6B4A]">Login petugas</a>
-                    @endauth
                 </nav>
 
                 <button @click="menu = !menu" type="button" class="md:hidden rounded-md p-2 text-[#0F3D2E] hover:bg-[#0F3D2E]/10" aria-label="Menu" :aria-expanded="menu">
@@ -66,11 +61,6 @@
                     {{ $teks }}
                 </a>
             @endforeach
-            @auth
-                <a href="{{ route('dashboard') }}" class="mt-3 block rounded-md bg-[#0F3D2E] px-3 py-2.5 text-center text-sm font-semibold text-white">Dashboard</a>
-            @else
-                <a href="{{ route('login') }}" class="mt-3 block rounded-md bg-[#0F3D2E] px-3 py-2.5 text-center text-sm font-semibold text-white">Login petugas</a>
-            @endauth
         </div>
     </header>
 
