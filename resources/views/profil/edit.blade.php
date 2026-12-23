@@ -1,9 +1,5 @@
 @php
-    $labelPeran = [
-        'petugas' => 'Petugas KUA',
-        'kepala_kua' => 'Kepala KUA',
-        'admin_kabupaten' => 'Admin Kabupaten',
-    ][$user->role] ?? '-';
+    $labelPeran = $user->labelPeran();
 @endphp
 <x-app-layout>
     <x-slot name="header">

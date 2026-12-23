@@ -20,8 +20,10 @@
                 <input type="text" name="q" value="{{ $cari }}" placeholder="Cari nama, nomor akta, NIK, nomor seri, lokasi..."
                        class="w-full sm:w-96 rounded-md border-gray-300 shadow-sm text-sm">
                 <select name="kategori" class="rounded-md border-gray-300 shadow-sm text-sm">
-                    <option value="">Semua kategori</option>
-                    @foreach (\App\Support\Kategori::semua() as $s => $info)
+                    @if (! auth()->user()->isPetugas())
+                        <option value="">Semua kategori</option>
+                    @endif
+                    @foreach (auth()->user()->daftarKategori() as $s => $info)
                         <option value="{{ $s }}" @selected($slug === $s)>{{ $info['nama'] }}</option>
                     @endforeach
                 </select>

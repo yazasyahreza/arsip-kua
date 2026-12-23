@@ -1,6 +1,6 @@
 @php
     $u = auth()->user();
-    $labelPeran = ['petugas' => 'Petugas KUA', 'kepala_kua' => 'Kepala KUA', 'admin_kabupaten' => 'Admin Kabupaten'][$u->role] ?? '-';
+    $labelPeran = $u->labelPeran();
     $inisial = mb_strtoupper(mb_substr($u->name, 0, 1));
     $modeTambah = request()->routeIs('arsip.pilih', 'arsip.create', 'arsip.store');
 

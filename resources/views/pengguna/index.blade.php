@@ -1,6 +1,3 @@
-@php
-    $labelPeran = ['petugas' => 'Petugas', 'kepala_kua' => 'Kepala KUA', 'admin_kabupaten' => 'Admin Kabupaten'];
-@endphp
 <x-app-layout>
     <x-slot name="header">
         <div class="flex items-center justify-between">
@@ -59,7 +56,7 @@
                             <tr>
                                 <td class="px-4 py-3 font-medium text-gray-900">{{ $u->name }}</td>
                                 <td class="px-4 py-3">{{ $u->email }}</td>
-                                <td class="px-4 py-3">{{ $labelPeran[$u->role] ?? $u->role }}</td>
+                                <td class="px-4 py-3">{{ $u->labelPeran() }}</td>
                                 <td class="px-4 py-3">{{ $u->kua->nama ?? '-' }}</td>
                                 <td class="px-4 py-3">
                                     @if ($u->is_active)

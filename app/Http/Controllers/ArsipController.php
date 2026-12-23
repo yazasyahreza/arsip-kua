@@ -39,6 +39,14 @@ class ArsipController extends Controller
             $query->where('kua_id', $saya->kua_id);
         }
 
+        // Petugas hanya melihat bidang tugasnya. Tanpa bidang, tidak melihat apa pun.
+        if ($saya->isPetugas()) {
+            $query->whereIn('jenis_arsip_id', array_map(
+                fn (string $slug) => Kategori::jenisId($slug),
+                array_keys($saya->daftarKategori())
+            ));
+        }
+
         return $query;
     }
 
@@ -97,7 +105,10 @@ class ArsipController extends Controller
 
     public function pilih(): View
     {
-        return view('arsip.pilih', ['daftar' => Kategori::semua()]);
+        $saya = auth()->user();
+        abort_unless($saya->bisaMengelolaArsip(), 403, 'Anda belum diberi bidang tugas oleh Kepala KUA.');
+
+        return view('arsip.pilih', ['daftar' => $saya->daftarKategori()]);
     }
 
     public function create(string $kategori): View

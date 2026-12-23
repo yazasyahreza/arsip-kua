@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ArsipController;
+use App\Http\Middleware\BidangMiddleware;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\ProfilController;
@@ -55,8 +56,9 @@ Route::middleware(['auth', 'akun.aktif', 'sandi.baru'])->prefix('petugas')->grou
             Route::post('/{pengguna}/aktif', 'toggleAktif')->whereNumber('pengguna')->name('aktif');
         });
 
-    // Langkah 5: arsip. Semua peran boleh melihat, hanya petugas yang boleh menambah dan mengubah.
-    Route::prefix('arsip')->name('arsip.')->controller(ArsipController::class)->group(function () {
+    // Langkah 5: arsip. Hanya petugas yang boleh menambah dan mengubah.
+    // Petugas dibatasi pada bidang tugasnya, peran lain boleh melihat semua kategori.
+    Route::prefix('arsip')->name('arsip.')->middleware(BidangMiddleware::class)->controller(ArsipController::class)->group(function () {
         Route::get('/', 'index')->name('index');
 
         Route::middleware('peran:petugas')->group(function () {

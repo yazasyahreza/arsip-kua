@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Kategori;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -18,7 +19,7 @@ class User extends Authenticatable
     protected $table = 'users';
 
     protected $fillable = [
-        'kua_id', 'name', 'email', 'no_hp', 'password', 'role',
+        'kua_id', 'name', 'email', 'no_hp', 'password', 'role', 'bidang',
         'is_active', 'harus_ganti_sandi', 'terakhir_login', 'dibuat_oleh',
     ];
 
@@ -60,7 +61,31 @@ class User extends Authenticatable
     /** Boleh menambah dan mengubah data arsip. */
     public function bisaMengelolaArsip(): bool
     {
-        return $this->is_active && $this->isPetugas();
+        return $this->is_active && $this->isPetugas() && Kategori::ada($this->bidang);
+    }
+
+    /**
+     * Boleh melihat arsip kategori ini. Petugas hanya bidang tugasnya sendiri,
+     * Kepala KUA dan admin kabupaten semua kategori.
+     */
+    public function bolehKategori(string $slug): bool
+    {
+        return ! $this->isPetugas() || $this->bidang === $slug;
+    }
+
+    /** Daftar kategori yang boleh dilihat, dengan format seperti Kategori::semua(). */
+    public function daftarKategori(): array
+    {
+        return array_filter(Kategori::semua(), fn (string $slug) => $this->bolehKategori($slug), ARRAY_FILTER_USE_KEY);
+    }
+
+    public function labelPeran(): string
+    {
+        if ($this->isPetugas()) {
+            return Kategori::ada($this->bidang) ? 'Petugas ' . Kategori::nama($this->bidang) : 'Petugas (belum ada tugas)';
+        }
+
+        return $this->isKepalaKua() ? 'Kepala KUA' : 'Admin Kabupaten';
     }
 
     /** Boleh membuat akun petugas di KUA-nya. */

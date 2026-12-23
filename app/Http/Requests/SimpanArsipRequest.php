@@ -20,7 +20,11 @@ class SimpanArsipRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return (bool) $this->user()?->bisaMengelolaArsip();
+        $user = $this->user();
+
+        return $user !== null
+            && $user->bisaMengelolaArsip()
+            && $user->bolehKategori((string) $this->route('kategori'));
     }
 
     protected function prepareForValidation(): void

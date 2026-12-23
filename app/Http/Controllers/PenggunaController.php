@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Kua;
 use App\Models\LogAktivitas;
 use App\Models\User;
+use App\Support\Kategori;
 use App\Support\SandiSementara;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -80,6 +81,8 @@ class PenggunaController extends Controller
             'role' => ['required', Rule::in($adalahAdmin
                 ? [User::ROLE_PETUGAS, User::ROLE_KEPALA_KUA]
                 : [User::ROLE_PETUGAS])],
+            // Petugas wajib punya tepat satu bidang tugas
+            'bidang' => ['nullable', 'required_if:role,' . User::ROLE_PETUGAS, Rule::in(array_keys(Kategori::semua()))],
             'kua_id' => [$adalahAdmin ? 'required' : 'nullable', 'exists:kua,id'],
         ], $this->pesan());
 
@@ -91,6 +94,7 @@ class PenggunaController extends Controller
             'email' => $data['email'],
             'no_hp' => $data['no_hp'] ?? null,
             'role' => $data['role'],
+            'bidang' => $data['role'] === User::ROLE_PETUGAS ? $data['bidang'] : null,
             'password' => $sandi,
             'is_active' => true,
             'harus_ganti_sandi' => true,
@@ -99,7 +103,7 @@ class PenggunaController extends Controller
 
         LogAktivitas::catat('tambah', 'users', $baru->id, null, [
             'name' => $baru->name, 'email' => $baru->email,
-            'role' => $baru->role, 'kua_id' => $baru->kua_id,
+            'role' => $baru->role, 'bidang' => $baru->bidang, 'kua_id' => $baru->kua_id,
         ]);
 
         return redirect()->route('pengguna.index')->with('sandi_baru', [
@@ -125,12 +129,14 @@ class PenggunaController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target->id)],
             'no_hp' => ['nullable', 'string', 'max:20'],
-        ], $this->pesan());
+        ] + ($target->isPetugas()
+            ? ['bidang' => ['required', Rule::in(array_keys(Kategori::semua()))]]
+            : []), $this->pesan());
 
-        $lama = $target->only(['name', 'email', 'no_hp']);
+        $lama = $target->only(['name', 'email', 'no_hp', 'bidang']);
         $target->update($data);
 
-        LogAktivitas::catat('ubah', 'users', $target->id, $lama, $target->only(['name', 'email', 'no_hp']));
+        LogAktivitas::catat('ubah', 'users', $target->id, $lama, $target->only(['name', 'email', 'no_hp', 'bidang']));
 
         return redirect()->route('pengguna.index')->with('status', "Data {$target->name} berhasil diperbarui.");
     }
@@ -195,6 +201,9 @@ class PenggunaController extends Controller
             'email.unique' => 'Email ini sudah dipakai akun lain.',
             'role.required' => 'Peran wajib dipilih.',
             'role.in' => 'Peran yang dipilih tidak diizinkan.',
+            'bidang.required' => 'Bidang tugas wajib dipilih.',
+            'bidang.required_if' => 'Bidang tugas wajib dipilih untuk petugas.',
+            'bidang.in' => 'Bidang tugas yang dipilih tidak valid.',
             'kua_id.required' => 'KUA wajib dipilih.',
             'kua_id.exists' => 'KUA yang dipilih tidak ditemukan.',
             'no_hp.max' => 'Nomor HP maksimal 20 karakter.',

@@ -53,6 +53,18 @@
                         </p>
                     @endif
 
+                    <div>
+                        <x-input-label for="bidang" value="Bidang tugas (khusus petugas)" />
+                        <select id="bidang" name="bidang" @required(! $adalahAdmin) class="block mt-1 w-full rounded-md border-gray-300 shadow-sm">
+                            <option value="">Pilih bidang tugas</option>
+                            @foreach (\App\Support\Kategori::semua() as $slug => $info)
+                                <option value="{{ $slug }}" @selected(old('bidang') === $slug)>{{ $info['nama'] }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1 text-xs text-gray-500">Petugas hanya bisa melihat dan mengolah arsip pada bidang ini.</p>
+                        <x-input-error :messages="$errors->get('bidang')" class="mt-2" />
+                    </div>
+
                     <p class="text-sm text-gray-500">
                         Kata sandi sementara dibuat otomatis dan ditampilkan sekali setelah akun disimpan.
                     </p>
