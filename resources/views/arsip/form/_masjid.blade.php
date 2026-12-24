@@ -1,4 +1,4 @@
-<div class="bg-white shadow-sm sm:rounded-lg p-6">
+<div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
     <h3 class="font-semibold text-gray-900 mb-4">Data masjid atau musala</h3>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <x-isian name="masjid.nama" label="Nama" :wajib="true" :value="data_get($data, 'masjid.nama')" />

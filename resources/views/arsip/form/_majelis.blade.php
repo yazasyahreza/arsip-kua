@@ -1,4 +1,4 @@
-<div class="bg-white shadow-sm sm:rounded-lg p-6">
+<div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
     <h3 class="font-semibold text-gray-900 mb-4">Data majelis taklim</h3>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <x-isian name="majelis.nama" label="Nama majelis" :wajib="true" :value="data_get($data, 'majelis.nama')" class="sm:col-span-2" />

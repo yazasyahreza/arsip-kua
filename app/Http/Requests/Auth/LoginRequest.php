@@ -30,8 +30,16 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'login.required' => 'Username atau email wajib diisi.',
+            'password.required' => 'Kata sandi wajib diisi.',
         ];
     }
 
@@ -44,14 +52,16 @@ class LoginRequest extends FormRequest
     {
         $this->pastikanTidakTerkunci();
 
-        if (! Auth::attempt($this->only('email', 'password'))) {
+        $login = trim((string) $this->input('login'));
+
+        if (! Auth::attempt([User::kolomLogin($login) => $login, 'password' => $this->input('password')])) {
             RateLimiter::hit($this->kunciAkun(), self::DETIK_KUNCI);
             RateLimiter::hit($this->kunciIp(), self::DETIK_KUNCI);
             $this->catatGagal();
 
-            // Pesan sama untuk email salah maupun sandi salah, agar email tidak bisa ditebak
+            // Pesan sama untuk akun salah maupun sandi salah, agar akun tidak bisa ditebak
             throw ValidationException::withMessages([
-                'email' => 'Email atau kata sandi salah.',
+                'login' => 'Username/email atau kata sandi salah.',
             ]);
         }
 
@@ -75,22 +85,26 @@ class LoginRequest extends FormRequest
             $menit = (int) ceil(RateLimiter::availableIn($kunci) / 60);
 
             throw ValidationException::withMessages([
-                'email' => "Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam {$menit} menit.",
+                'login' => "Terlalu banyak percobaan login yang gagal. Silakan coba lagi dalam {$menit} menit.",
             ]);
         }
     }
 
-    /** Dicatat tanpa menyimpan email yang diketik (orang kadang salah mengetik sandi di kolom email). */
+    /** Dicatat tanpa menyimpan isian yang diketik (orang kadang salah mengetik sandi di kolom ini). */
     private function catatGagal(): void
     {
-        $user = User::where('email', $this->input('email'))->first();
+        $user = User::dariLogin(trim((string) $this->input('login')));
 
         LogAktivitas::catat('login_gagal', 'users', $user?->id);
     }
 
     private function kunciAkun(): string
     {
-        return 'login-akun:' . Str::transliterate(Str::lower((string) $this->input('email')) . '|' . $this->ip());
+        // Username dan email milik akun yang sama berbagi satu penghitung percobaan
+        $login = trim((string) $this->input('login'));
+        $akun = User::dariLogin($login)?->id ?? Str::lower($login);
+
+        return 'login-akun:' . Str::transliterate($akun . '|' . $this->ip());
     }
 
     private function kunciIp(): string

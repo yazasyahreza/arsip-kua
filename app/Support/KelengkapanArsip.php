@@ -72,34 +72,15 @@ class KelengkapanArsip
     private static function nikah(Arsip $a): array
     {
         $p = $a->pernikahan;
-        $cek = [];
 
-        foreach ([
-            'no_akta' => 'Nomor akta', 'tgl_akad' => 'Tanggal akad', 'tempat_akad' => 'Tempat akad',
-            'tgl_pencatatan' => 'Tanggal pencatatan', 'nama_penghulu' => 'Nama penghulu',
-        ] as $kolom => $label) {
-            $cek[$label] = filled($p?->{$kolom});
-        }
-
-        foreach (['suami' => 'suami', 'istri' => 'istri'] as $peran => $sebutan) {
-            $c = $p?->calonPengantin->firstWhere('peran', $peran);
-
-            foreach ([
-                'nama' => 'Nama', 'nik' => 'NIK', 'tempat_lahir' => 'Tempat lahir', 'tgl_lahir' => 'Tanggal lahir',
-                'pendidikan' => 'Pendidikan', 'alamat' => 'Alamat', 'desa' => 'Desa', 'no_seri_buku' => 'Nomor seri buku',
-            ] as $kolom => $label) {
-                // NIK terenkripsi: cukup cek ada isinya, tanpa membuka isinya
-                $cek["{$label} {$sebutan}"] = $kolom === 'nik'
-                    ? filled($c?->getRawOriginal('nik'))
-                    : filled($c?->{$kolom});
-            }
-        }
-
-        $wali = $p?->wali->first();
-        $cek['Nama wali'] = filled($wali?->nama);
-        $cek['Hubungan wali'] = filled($wali?->hubungan);
-
-        return $cek;
+        // Hanya kolom yang ada di formulir nikah
+        return [
+            'Tanggal akad' => filled($p?->tgl_akad),
+            'Tempat akad' => filled($p?->tempat_akad),
+            'Nama suami' => filled($p?->calonPengantin->firstWhere('peran', 'suami')?->nama),
+            'Nama istri' => filled($p?->calonPengantin->firstWhere('peran', 'istri')?->nama),
+            'Nama wali' => filled($p?->wali->first()?->nama),
+        ];
     }
 
     private static function wakaf(Arsip $a): array

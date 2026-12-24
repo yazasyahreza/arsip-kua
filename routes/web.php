@@ -39,6 +39,7 @@ Route::middleware(['auth', 'akun.aktif', 'sandi.baru'])->prefix('petugas')->grou
     // Profil sendiri (nama, nomor HP, kata sandi)
     Route::get('/profil', [ProfilController::class, 'edit'])->name('profile.edit');
     Route::patch('/profil', [ProfilController::class, 'update'])->name('profile.update');
+    Route::put('/profil/username', [ProfilController::class, 'ubahUsername'])->name('profil.username');
     Route::put('/profil/sandi', [ProfilController::class, 'ubahSandi'])->name('profil.sandi');
 
     // Langkah 4: pengelolaan akun (Kepala KUA dan admin kabupaten)

@@ -65,10 +65,16 @@ class ArsipController extends Controller
         $cari = $request->string('q')->trim()->toString();
         $slug = $request->string('kategori')->toString();
 
+        // Kepala KUA dan admin selalu melihat satu jenis arsip per halaman (bawaan: nikah)
+        if (! $request->user()->isPetugas() && ! Kategori::ada($slug)) {
+            $slug = 'nikah';
+        }
+
         $arsip = $this->dapatDilihat()
-            ->with(['jenisArsip', 'kua'])
+            ->with(['jenisArsip', 'kua', 'pernikahan', 'wakaf.pihak', 'masjid', 'majelisTaklim'])
             ->when(Kategori::ada($slug), fn (Builder $q) => $q->where('jenis_arsip_id', Kategori::jenisId($slug)))
-            ->when($cari !== '', fn (Builder $q) => $this->terapkanPencarian($q, $cari))
+            ->when($cari !== '', fn (Builder $q) => $this->terapkanPencarian(
+                $q, $cari, $request->user()->isPetugas() ? (string) $request->user()->bidang : $slug))
             ->latest('id')
             ->paginate(20)
             ->withQueryString();
@@ -80,35 +86,38 @@ class ArsipController extends Controller
         ]);
     }
 
-    private function terapkanPencarian(Builder $query, string $cari): Builder
+    /** Kolom yang dicari mengikuti isian tiap jenis arsip. Judul sudah memuat nama utamanya. */
+    private function terapkanPencarian(Builder $query, string $cari, string $jenis): Builder
     {
         $like = "%{$cari}%";
-        $angka = preg_replace('/\D/', '', $cari);
 
-        return $query->where(function (Builder $w) use ($like, $cari, $angka) {
+        return $query->where(function (Builder $w) use ($like, $jenis) {
             $w->where('judul', 'like', $like)
               ->orWhere('nomor_arsip', 'like', $like)
-              ->orWhere('lokasi_penyimpanan', 'like', $like)
-              ->orWhereHas('pernikahan', fn ($p) => $p->where('no_akta', 'like', $like))
-              ->orWhereHas('pernikahan.calonPengantin', fn ($c) => $c->where('no_seri_buku', 'like', $like))
-              ->orWhereHas('wakaf', fn ($k) => $k->where('no_aiw', 'like', $like));
+              ->orWhere('lokasi_penyimpanan', 'like', $like);
 
-            // NIK tersimpan terenkripsi, jadi dicari lewat hash (hanya cocok persis 16 digit)
-            if (strlen($angka) === 16) {
-                $w->orWhereHas('pernikahan.calonPengantin',
-                    fn ($c) => $c->where('nik_hash', CalonPengantin::hashNik($angka)));
-            }
+            match ($jenis) {
+                'nikah' => $w->orWhereHas('pernikahan.wali', fn ($x) => $x->where('nama', 'like', $like)),
+                'wakaf' => $w
+                    ->orWhereHas('wakaf', fn ($x) => $x->where('no_aiw', 'like', $like)->orWhere('desa', 'like', $like))
+                    ->orWhereHas('wakaf.pihak', fn ($x) => $x->where('nama', 'like', $like)),
+                'masjid' => $w->orWhereHas('masjid', fn ($x) => $x->where('desa', 'like', $like)),
+                'majelis' => $w->orWhereHas('majelisTaklim',
+                    fn ($x) => $x->where('pengasuh', 'like', $like)->orWhere('desa', 'like', $like)),
+                default => null,
+            };
         });
     }
 
     // ------------------------------------------------------------------ tambah
 
-    public function pilih(): View
+    /** Petugas hanya punya satu bidang, jadi tidak perlu memilih kategori: langsung ke formulir. */
+    public function pilih(): RedirectResponse
     {
         $saya = auth()->user();
         abort_unless($saya->bisaMengelolaArsip(), 403, 'Anda belum diberi bidang tugas oleh Kepala KUA.');
 
-        return view('arsip.pilih', ['daftar' => $saya->daftarKategori()]);
+        return redirect()->route('arsip.create', $saya->bidang);
     }
 
     public function create(string $kategori): View
@@ -127,6 +136,8 @@ class ArsipController extends Controller
 
         $arsip = DB::transaction(function () use ($d, $kategori, $saya) {
             $arsip = Arsip::create($this->atributArsip($d, $kategori) + [
+                // Hanya terpakai bila formulir tidak mengirim pilihannya (nikah)
+                'tampil_publik' => true,
                 'kua_id' => $saya->kua_id,
                 'jenis_arsip_id' => Kategori::jenisId($kategori),
                 'dibuat_oleh' => $saya->id,
@@ -223,13 +234,12 @@ class ArsipController extends Controller
             'judul' => $this->buatJudul($kategori, $d),
             'lokasi_penyimpanan' => $d['lokasi_penyimpanan'],
             'catatan_lokasi' => $d['catatan_lokasi'] ?? null,
-            'tampil_publik' => (bool) ($d['tampil_publik'] ?? false),
             'tanggal_arsip' => match ($kategori) {
                 'nikah' => $d['pernikahan']['tgl_akad'] ?? null,
                 'wakaf' => $d['wakaf']['tgl_ikrar'] ?? null,
                 default => null,
             },
-        ];
+        ] + (array_key_exists('tampil_publik', $d) ? ['tampil_publik' => (bool) $d['tampil_publik']] : []);
     }
 
     private function buatJudul(string $kategori, array $d): string
@@ -275,7 +285,6 @@ class ArsipController extends Controller
 
         $wali = $d['wali'] ?? [];
         if (filled($wali['nama'] ?? null)) {
-            $wali['jenis_wali'] = $wali['jenis_wali'] ?? 'nasab';
             WaliNikah::updateOrCreate(['pernikahan_id' => $p->id], $wali);
         }
     }

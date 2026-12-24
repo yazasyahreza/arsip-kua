@@ -19,7 +19,7 @@ class User extends Authenticatable
     protected $table = 'users';
 
     protected $fillable = [
-        'kua_id', 'name', 'email', 'no_hp', 'password', 'role', 'bidang',
+        'kua_id', 'name', 'username', 'username_diubah_pada', 'sandi_diubah_pada', 'email', 'no_hp', 'password', 'role', 'bidang',
         'is_active', 'harus_ganti_sandi', 'terakhir_login', 'dibuat_oleh',
     ];
 
@@ -29,9 +29,33 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'terakhir_login' => 'datetime',
         'password' => 'hashed',
+        'username_diubah_pada' => 'datetime',
+        'sandi_diubah_pada' => 'datetime',
         'is_active' => 'boolean',
         'harus_ganti_sandi' => 'boolean',
     ];
+
+    /** Cari akun dari isian login: berisi "@" berarti email, selain itu username. */
+    public static function dariLogin(string $login): ?self
+    {
+        return self::where(self::kolomLogin($login), $login)->first();
+    }
+
+    public static function kolomLogin(string $login): string
+    {
+        return str_contains($login, '@') ? 'email' : 'username';
+    }
+
+    /** Jeda minimal antara dua kali mengganti username atau kata sandi sendiri. */
+    public const HARI_JEDA_GANTI = 7;
+
+    /** Waktu boleh mengganti lagi, atau null bila sekarang sudah boleh. */
+    public function tungguGanti(string $kolom): ?\Illuminate\Support\Carbon
+    {
+        $boleh = $this->{$kolom}?->copy()->addDays(self::HARI_JEDA_GANTI);
+
+        return $boleh?->isFuture() ? $boleh : null;
+    }
 
     public function kua(): BelongsTo
     {

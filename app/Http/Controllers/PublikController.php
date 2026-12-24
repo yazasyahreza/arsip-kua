@@ -134,7 +134,11 @@ class PublikController extends Controller
             'wakaf' => Wakaf::query()
                 ->select('id', 'arsip_id', 'jenis_harta', 'peruntukan', 'desa', 'tgl_ikrar')
                 ->when($cari !== '', fn($q) => $q->where(fn($w) => $w
-                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)))
+                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)
+                    // Boleh dicari lewat nama nazhir (wakif sengaja tidak ikut dicari)
+                    ->orWhereHas('pihak', fn($p) => $p->where('peran', 'nazhir')->where('nama', 'like', $like))))
+                // Hanya nama nazhir yang dimuat, wakif dan alamat tidak pernah ikut
+                ->with(['pihak' => fn($p) => $p->where('peran', 'nazhir')->select('id', 'wakaf_id', 'peran', 'nama')])
                 ->orderByDesc('tgl_ikrar')->orderByDesc('id'),
         };
 

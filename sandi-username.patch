@@ -1,0 +1,280 @@
+diff --git a/app/Http/Controllers/ProfilController.php b/app/Http/Controllers/ProfilController.php
+index 9259c8b..4708f96 100644
+--- a/app/Http/Controllers/ProfilController.php
++++ b/app/Http/Controllers/ProfilController.php
+@@ -6,12 +6,13 @@
+ use Illuminate\Http\RedirectResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Validation\Rule;
+ use Illuminate\Validation\Rules\Password;
+ use Illuminate\View\View;
+ 
+ /**
+- * Profil milik pengguna yang sedang login: ubah nama, nomor HP, dan kata sandi.
+- * Email (alamat login), peran, dan KUA tidak bisa diubah sendiri, melainkan lewat Kepala KUA.
++ * Profil milik pengguna yang sedang login: ubah nama, nomor HP, username, dan kata sandi.
++ * Email, peran, dan KUA tidak bisa diubah sendiri, melainkan lewat Kepala KUA.
+  */
+ class ProfilController extends Controller
+ {
+@@ -40,8 +41,43 @@ public function update(Request $request): RedirectResponse
+         return redirect()->route('profile.edit')->with('status', 'Profil berhasil diperbarui.');
+     }
+ 
++    public function ubahUsername(Request $request): RedirectResponse
++    {
++        $user = $request->user();
++
++        if ($boleh = $user->tungguGanti('username_diubah_pada')) {
++            return back()->withErrors(['username' => 'Username baru bisa diganti lagi pada ' . $boleh->format('d/m/Y H:i') . '.']);
++        }
++
++        $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
++
++        $data = $request->validate([
++            'username' => ['required', 'regex:/^[a-z0-9._]{4,30}$/', Rule::unique('users', 'username')->ignore($user->id)],
++        ], [
++            'username.required' => 'Username wajib diisi.',
++            'username.regex' => 'Username 4-30 karakter: huruf kecil, angka, titik, atau garis bawah, tanpa spasi.',
++            'username.unique' => 'Username ini sudah dipakai akun lain.',
++        ]);
++
++        // Menyimpan username yang sama tidak memulai masa tunggu
++        if ($data['username'] === $user->username) {
++            return back()->withErrors(['username' => 'Username baru harus berbeda dari yang sekarang.']);
++        }
++
++        $lama = $user->only(['username']);
++        $user->update($data + ['username_diubah_pada' => now()]);
++
++        LogAktivitas::catat('ubah_username', 'users', $user->id, $lama, $user->only(['username']));
++
++        return redirect()->route('profile.edit')->with('status', 'Username berhasil diganti.');
++    }
++
+     public function ubahSandi(Request $request): RedirectResponse
+     {
++        if ($boleh = $request->user()->tungguGanti('sandi_diubah_pada')) {
++            return back()->withErrors(['password' => 'Kata sandi baru bisa diganti lagi pada ' . $boleh->format('d/m/Y H:i') . '.']);
++        }
++
+         $data = $request->validate([
+             'current_password' => ['required', 'current_password'],
+             'password' => ['required', Password::defaults(), 'confirmed', 'different:current_password'],
+@@ -55,7 +91,7 @@ public function ubahSandi(Request $request): RedirectResponse
+         ]);
+ 
+         $user = $request->user();
+-        $user->update(['password' => $data['password'], 'harus_ganti_sandi' => false]);
++        $user->update(['password' => $data['password'], 'harus_ganti_sandi' => false, 'sandi_diubah_pada' => now()]);
+ 
+         // Perangkat lain yang masih login dengan akun ini dikeluarkan (sesi disimpan di database)
+         if (config('session.driver') === 'database') {
+diff --git a/app/Models/User.php b/app/Models/User.php
+index 426724d..766259e 100644
+--- a/app/Models/User.php
++++ b/app/Models/User.php
+@@ -19,7 +19,7 @@ class User extends Authenticatable
+     protected $table = 'users';
+ 
+     protected $fillable = [
+-        'kua_id', 'name', 'username', 'email', 'no_hp', 'password', 'role', 'bidang',
++        'kua_id', 'name', 'username', 'username_diubah_pada', 'sandi_diubah_pada', 'email', 'no_hp', 'password', 'role', 'bidang',
+         'is_active', 'harus_ganti_sandi', 'terakhir_login', 'dibuat_oleh',
+     ];
+ 
+@@ -29,6 +29,8 @@ class User extends Authenticatable
+         'email_verified_at' => 'datetime',
+         'terakhir_login' => 'datetime',
+         'password' => 'hashed',
++        'username_diubah_pada' => 'datetime',
++        'sandi_diubah_pada' => 'datetime',
+         'is_active' => 'boolean',
+         'harus_ganti_sandi' => 'boolean',
+     ];
+@@ -44,6 +46,17 @@ public static function kolomLogin(string $login): string
+         return str_contains($login, '@') ? 'email' : 'username';
+     }
+ 
++    /** Jeda minimal antara dua kali mengganti username atau kata sandi sendiri. */
++    public const HARI_JEDA_GANTI = 7;
++
++    /** Waktu boleh mengganti lagi, atau null bila sekarang sudah boleh. */
++    public function tungguGanti(string $kolom): ?\Illuminate\Support\Carbon
++    {
++        $boleh = $this->{$kolom}?->copy()->addDays(self::HARI_JEDA_GANTI);
++
++        return $boleh?->isFuture() ? $boleh : null;
++    }
++
+     public function kua(): BelongsTo
+     {
+         return $this->belongsTo(Kua::class, 'kua_id');
+diff --git a/app/Support/SandiSementara.php b/app/Support/SandiSementara.php
+index 255c46f..139f191 100644
+--- a/app/Support/SandiSementara.php
++++ b/app/Support/SandiSementara.php
+@@ -4,26 +4,11 @@
+ 
+ class SandiSementara
+ {
+-    /**
+-     * Membuat kata sandi sementara 10 karakter (2 huruf besar, 5 huruf kecil, 3 angka).
+-     * Huruf yang mudah tertukar (I, O, l, 0, 1) tidak dipakai agar mudah dibaca dan diketik.
+-     */
+-    public static function buat(): string
+-    {
+-        return self::ambil('ABCDEFGHJKLMNPQRSTUVWXYZ', 2)
+-            . self::ambil('abcdefghjkmnpqrstuvwxyz', 5)
+-            . self::ambil('23456789', 3);
+-    }
++    /** Sandi awal yang sama untuk akun baru dan reset sandi. Wajib diganti saat login pertama. */
++    public const BAWAAN = '12345678';
+ 
+-    private static function ambil(string $karakter, int $jumlah): string
++    public static function buat(): string
+     {
+-        $hasil = '';
+-        $batas = strlen($karakter) - 1;
+-
+-        for ($i = 0; $i < $jumlah; $i++) {
+-            $hasil .= $karakter[random_int(0, $batas)];
+-        }
+-
+-        return $hasil;
++        return self::BAWAAN;
+     }
+ }
+diff --git a/database/migrations/2026_12_24_000001_tambah_waktu_ganti_ke_users.php b/database/migrations/2026_12_24_000001_tambah_waktu_ganti_ke_users.php
+new file mode 100644
+index 0000000..7d10c0c
+--- /dev/null
++++ b/database/migrations/2026_12_24_000001_tambah_waktu_ganti_ke_users.php
+@@ -0,0 +1,24 @@
++<?php
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('users', function (Blueprint $table) {
++            // Kosong = belum pernah mengganti sendiri, jadi boleh mengganti kapan saja
++            $table->timestamp('username_diubah_pada')->nullable();
++            $table->timestamp('sandi_diubah_pada')->nullable();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('users', function (Blueprint $table) {
++            $table->dropColumn(['username_diubah_pada', 'sandi_diubah_pada']);
++        });
++    }
++};
+diff --git a/resources/views/profil/edit.blade.php b/resources/views/profil/edit.blade.php
+index 0945adb..5376bd8 100644
+--- a/resources/views/profil/edit.blade.php
++++ b/resources/views/profil/edit.blade.php
+@@ -1,28 +1,29 @@
+ @php
+     $labelPeran = $user->labelPeran();
++    $tungguUsername = $user->tungguGanti('username_diubah_pada');
++    $tungguSandi = $user->tungguGanti('sandi_diubah_pada');
+ @endphp
+ <x-app-layout>
+     <x-slot name="header">
+         <h2 class="font-semibold text-xl text-gray-800 leading-tight">Profil Saya</h2>
+     </x-slot>
+ 
+-    <div class="py-8">
+-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-6">
++    <div class="py-4 sm:py-8">
++        <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+             @if (session('status'))
+                 <div class="p-4 bg-green-100 text-green-800 rounded">{{ session('status') }}</div>
+             @endif
+ 
+-            <div class="bg-white shadow-sm sm:rounded-lg p-6">
++            <div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
+                 <h3 class="font-semibold text-gray-900 mb-4">Informasi akun</h3>
+ 
+                 <dl class="mb-6 divide-y divide-gray-100">
+-                    <x-baris label="Username (untuk login)" :nilai="$user->username" />
+                     <x-baris label="Email (untuk login)" :nilai="$user->email" />
+                     <x-baris label="Peran" :nilai="$labelPeran" />
+                     <x-baris label="KUA" :nilai="$user->kua->nama ?? 'Semua KUA'" />
+                     <x-baris label="Login terakhir" :nilai="$user->terakhir_login ? $user->terakhir_login->format('d/m/Y H:i') : null" />
+                 </dl>
+-                <p class="mb-6 text-xs text-gray-500">Username, email, peran, dan KUA tidak dapat diubah sendiri. Hubungi Kepala KUA bila perlu diubah.</p>
++                <p class="mb-6 text-xs text-gray-500">Email, peran, dan KUA tidak dapat diubah sendiri. Hubungi Kepala KUA bila perlu diubah.</p>
+ 
+                 <form method="POST" action="{{ route('profile.update') }}" class="space-y-4">
+                     @csrf
+@@ -35,12 +36,40 @@
+                 </form>
+             </div>
+ 
+-            <div class="bg-white shadow-sm sm:rounded-lg p-6">
++            <div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
++                <h3 class="font-semibold text-gray-900 mb-1">Ganti username</h3>
++                <p class="mb-4 text-xs text-gray-500">
++                    4-30 karakter: huruf, angka, titik, atau garis bawah, tanpa spasi. Setelah diganti, baru bisa diganti lagi 7 hari kemudian.
++                </p>
++
++                @if ($tungguUsername)
++                    <p class="text-sm text-gray-700">Username Anda: <strong class="font-mono">{{ $user->username }}</strong></p>
++                    <p class="mt-2 rounded-md bg-amber-50 p-3 text-sm text-amber-800">
++                        Bisa diganti lagi pada {{ $tungguUsername->format('d/m/Y H:i') }}.
++                    </p>
++                @else
++                    <form method="POST" action="{{ route('profil.username') }}" class="space-y-4">
++                        @csrf
++                        @method('PUT')
++
++                        <x-isian name="username" label="Username" :wajib="true" :value="$user->username" autocapitalize="none" />
++
++                        <x-primary-button>Ganti username</x-primary-button>
++                    </form>
++                @endif
++            </div>
++
++            <div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
+                 <h3 class="font-semibold text-gray-900 mb-1">Ganti kata sandi</h3>
+                 <p class="mb-4 text-xs text-gray-500">
+-                    Minimal 8 karakter, mengandung huruf dan angka. Perangkat lain yang sedang login akan keluar otomatis.
++                    Minimal 8 karakter, mengandung huruf dan angka. Perangkat lain yang sedang login akan keluar otomatis. Setelah diganti, baru bisa diganti lagi 7 hari kemudian.
+                 </p>
+ 
++                @if ($tungguSandi)
++                    <p class="rounded-md bg-amber-50 p-3 text-sm text-amber-800">
++                        Kata sandi bisa diganti lagi pada {{ $tungguSandi->format('d/m/Y H:i') }}. Bila perlu segera, hubungi Kepala KUA untuk mengatur ulang.
++                    </p>
++                @else
+                 <form method="POST" action="{{ route('profil.sandi') }}" class="space-y-4">
+                     @csrf
+                     @method('PUT')
+@@ -51,6 +80,7 @@
+ 
+                     <x-primary-button>Ganti kata sandi</x-primary-button>
+                 </form>
++                @endif
+             </div>
+         </div>
+     </div>
+diff --git a/routes/web.php b/routes/web.php
+index fcf1985..4054027 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -39,6 +39,7 @@
+     // Profil sendiri (nama, nomor HP, kata sandi)
+     Route::get('/profil', [ProfilController::class, 'edit'])->name('profile.edit');
+     Route::patch('/profil', [ProfilController::class, 'update'])->name('profile.update');
++    Route::put('/profil/username', [ProfilController::class, 'ubahUsername'])->name('profil.username');
+     Route::put('/profil/sandi', [ProfilController::class, 'ubahSandi'])->name('profil.sandi');
+ 
+     // Langkah 4: pengelolaan akun (Kepala KUA dan admin kabupaten)

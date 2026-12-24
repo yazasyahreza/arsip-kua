@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Models\CalonPengantin;
-use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,16 +28,6 @@ class SimpanArsipRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge(['tampil_publik' => $this->boolean('tampil_publik')]);
-
-        // NIK: buang spasi dan tanda baca
-        foreach (['suami', 'istri'] as $peran) {
-            if ($this->filled("{$peran}.nik")) {
-                $this->merge([$peran => array_merge(
-                    (array) $this->input($peran, []),
-                    ['nik' => preg_replace('/\D/', '', (string) $this->input("{$peran}.nik"))]
-                )]);
-            }
-        }
     }
 
     public function rules(): array
@@ -58,8 +46,13 @@ class SimpanArsipRequest extends FormRequest
             'tampil_publik' => ['boolean'],
         ];
 
+        // Formulir nikah tidak punya pilihan ini, nilainya diatur di ArsipController
+        if ($kategori === 'nikah') {
+            unset($rules['tampil_publik']);
+        }
+
         return $rules + match ($kategori) {
-            'nikah' => $this->aturanNikah($w, $arsipId),
+            'nikah' => $this->aturanNikah(),
             'wakaf' => $this->aturanWakaf($w, $arsipId),
             'masjid' => $this->aturanMasjid($w),
             'majelis' => $this->aturanMajelis($w),
@@ -67,53 +60,15 @@ class SimpanArsipRequest extends FormRequest
         };
     }
 
-    private function aturanNikah(string $w, ?int $arsipId): array
+    private function aturanNikah(): array
     {
-        $rules = [
-            'pernikahan.no_akta' => [$w, 'string', 'max:50',
-                Rule::unique('pernikahan', 'no_akta')->ignore($arsipId, 'arsip_id')],
+        return [
             'pernikahan.tgl_akad' => ['required', 'date'],
-            'pernikahan.tempat_akad' => [$w, Rule::in(['KT', 'BD'])],
-            'pernikahan.tgl_pencatatan' => [$w, 'date'],
-            'pernikahan.nama_penghulu' => [$w, 'string', 'max:255'],
-            'wali.nama' => [$w, 'string', 'max:255'],
-            'wali.hubungan' => [$w, 'string', 'max:50'],
-            'wali.jenis_wali' => [$w, Rule::in(['nasab', 'hakim'])],
+            'pernikahan.tempat_akad' => ['required', Rule::in(['KT', 'BD'])],
+            'suami.nama' => ['required', 'string', 'max:255'],
+            'istri.nama' => ['required', 'string', 'max:255'],
+            'wali.nama' => ['required', 'string', 'max:255'],
         ];
-
-        foreach (['suami', 'istri'] as $p) {
-            $rules["{$p}.nama"] = ['required', 'string', 'max:255'];
-            $rules["{$p}.nik"] = [$w, 'regex:/^\d{16}$/'];
-            $rules["{$p}.tempat_lahir"] = [$w, 'string', 'max:255'];
-            $rules["{$p}.tgl_lahir"] = [$w, 'date', 'before_or_equal:today'];
-            $rules["{$p}.pendidikan"] = [$w, 'string', 'max:50'];
-            $rules["{$p}.alamat"] = [$w, 'string', 'max:1000'];
-            $rules["{$p}.desa"] = [$w, 'string', 'max:255'];
-            $rules["{$p}.no_seri_buku"] = array_filter([
-                $w, 'string', 'max:50',
-                $p === 'suami' ? 'different:istri.no_seri_buku' : null,
-                $this->aturanSeriUnik($arsipId),
-            ]);
-        }
-
-        return $rules;
-    }
-
-    private function aturanSeriUnik(?int $arsipId): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail) use ($arsipId) {
-            if (blank($value)) {
-                return;
-            }
-
-            $sudahAda = CalonPengantin::where('no_seri_buku', $value)
-                ->when($arsipId, fn ($q) => $q->whereHas('pernikahan', fn ($p) => $p->where('arsip_id', '!=', $arsipId)))
-                ->exists();
-
-            if ($sudahAda) {
-                $fail('Nomor seri buku nikah ini sudah tercatat di arsip lain.');
-            }
-        };
     }
 
     private function aturanWakaf(string $w, ?int $arsipId): array
@@ -210,7 +165,7 @@ class SimpanArsipRequest extends FormRequest
             'catatan_lokasi' => 'Catatan lokasi', 'tampil_publik' => 'Tampil publik',
         ];
         $akhiran = [
-            'suami' => 'suami', 'istri' => 'istri', 'wali' => '', 'wakif' => 'wakif', 'nazhir' => 'nazhir',
+            'suami' => 'suami', 'istri' => 'istri', 'wali' => 'wali', 'wakif' => 'wakif', 'nazhir' => 'nazhir',
             'masjid' => 'masjid', 'majelis' => 'majelis', 'pengurus' => 'pengurus',
         ];
 

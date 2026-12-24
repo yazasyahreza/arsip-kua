@@ -19,17 +19,20 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
+        // Aplikasi Android lama masih mengirim "email", jadi keduanya diterima
+        $request->merge(['login' => trim((string) ($request->input('login') ?? $request->input('email')))]);
+
         $data = $request->validate([
-            'email' => ['required', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:100'],
         ], [
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'login.required' => 'Username atau email wajib diisi.',
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
-        $kunci = 'api-login:' . Str::lower($data['email']) . '|' . $request->ip();
+        $user = User::dariLogin($data['login']);
+        $kunci = 'api-login:' . ($user?->id ?? Str::lower($data['login'])) . '|' . $request->ip();
 
         if (RateLimiter::tooManyAttempts($kunci, self::MAKS_GAGAL)) {
             $menit = (int) ceil(RateLimiter::availableIn($kunci) / 60);
@@ -39,14 +42,12 @@ class AuthController extends Controller
             ], 429);
         }
 
-        $user = User::where('email', $data['email'])->first();
-
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($kunci, self::DETIK_KUNCI);
             LogAktivitas::catat('login_gagal', 'users', $user?->id);
 
-            // Pesan sama untuk email salah maupun sandi salah
-            return response()->json(['message' => 'Email atau kata sandi salah.'], 422);
+            // Pesan sama untuk akun salah maupun sandi salah
+            return response()->json(['message' => 'Username/email atau kata sandi salah.'], 422);
         }
 
         RateLimiter::clear($kunci);
@@ -108,6 +109,7 @@ class AuthController extends Controller
         return [
             'id' => $user->id,
             'nama' => $user->name,
+            'username' => $user->username,
             'email' => $user->email,
             'peran' => $user->role,
             'peran_label' => $user->isAdminKabupaten() ? 'Admin Kabupaten' : 'Kepala KUA',

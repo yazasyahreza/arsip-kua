@@ -2,14 +2,22 @@
     $u = auth()->user();
     $labelPeran = $u->labelPeran();
     $inisial = mb_strtoupper(mb_substr($u->name, 0, 1));
-    $modeTambah = request()->routeIs('arsip.pilih', 'arsip.create', 'arsip.store');
 
     $menu = [
         ['Dashboard', route('dashboard'), request()->routeIs('dashboard')],
-        ['Arsip', route('arsip.index'), request()->routeIs('arsip.*') && ! $modeTambah],
+        ['Arsip', route('arsip.index'), request()->routeIs('arsip.*')],
     ];
-    if ($u->bisaMengelolaArsip()) {
-        $menu[] = ['Tambah arsip', route('arsip.pilih'), $modeTambah];
+    // Selain petugas, menu Arsip berupa pilihan per jenis arsip
+    $menuArsip = [];
+    if (! $u->isPetugas()) {
+        $aktifArsip = request()->route('kategori') ?? request()->query('kategori', 'nikah');
+        foreach (\App\Support\Kategori::semua() as $slug => $info) {
+            $menuArsip[] = [
+                'Arsip ' . $info['nama'],
+                route('arsip.index', ['kategori' => $slug]),
+                request()->routeIs('arsip.*') && $aktifArsip === $slug,
+            ];
+        }
     }
     if ($u->bisaMengelolaAkun()) {
         $menu[] = ['Pengguna', route('pengguna.index'), request()->routeIs('pengguna.*')];
@@ -31,10 +39,31 @@
 
                 <div class="hidden md:flex items-center gap-1">
                     @foreach ($menu as [$teks, $url, $aktif])
-                        <a href="{{ $url }}"
-                           class="rounded-lg px-3 py-2 text-sm font-medium transition {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10 hover:text-white' }}">
-                            {{ $teks }}
-                        </a>
+                        @if ($teks === 'Arsip' && $menuArsip)
+                            <div class="relative" x-data="{ pilih: false }" @click.outside="pilih = false" @keydown.escape="pilih = false">
+                                <button type="button" @click="pilih = !pilih" :aria-expanded="pilih"
+                                        class="flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium transition {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10 hover:text-white' }}">
+                                    {{ $teks }}
+                                    <svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                                        <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                                <div x-show="pilih" x-cloak x-transition
+                                     class="absolute left-0 mt-2 w-52 overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5">
+                                    @foreach ($menuArsip as [$namaArsip, $urlArsip, $arsipAktif])
+                                        <a href="{{ $urlArsip }}"
+                                           class="block px-4 py-2.5 text-sm hover:bg-emerald-50 {{ $arsipAktif ? 'bg-emerald-50 font-semibold text-emerald-800' : 'text-gray-700' }}">
+                                            {{ $namaArsip }}
+                                        </a>
+                                    @endforeach
+                                </div>
+                            </div>
+                        @else
+                            <a href="{{ $url }}"
+                               class="rounded-lg px-3 py-2 text-sm font-medium transition {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10 hover:text-white' }}">
+                                {{ $teks }}
+                            </a>
+                        @endif
                     @endforeach
                 </div>
             </div>
@@ -80,10 +109,30 @@
     {{-- Menu layar kecil --}}
     <div x-show="menu" x-cloak class="md:hidden border-t border-white/10 px-4 pb-4 pt-3 space-y-1">
         @foreach ($menu as [$teks, $url, $aktif])
-            <a href="{{ $url }}"
-               class="block rounded-lg px-3 py-2 text-sm font-medium {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10' }}">
-                {{ $teks }}
-            </a>
+            @if ($teks === 'Arsip' && $menuArsip)
+                <div x-data="{ pilih: {{ $aktif ? 'true' : 'false' }} }">
+                    <button type="button" @click="pilih = !pilih" :aria-expanded="pilih"
+                            class="flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10' }}">
+                        {{ $teks }}
+                        <svg class="h-4 w-4 transition" :class="pilih && 'rotate-180'" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.168l3.71-3.938a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <div x-show="pilih" x-cloak class="ml-3 mt-1 space-y-1 border-l border-white/20 pl-3">
+                        @foreach ($menuArsip as [$namaArsip, $urlArsip, $arsipAktif])
+                            <a href="{{ $urlArsip }}"
+                               class="block rounded-lg px-3 py-2 text-sm {{ $arsipAktif ? 'bg-white/15 font-semibold text-white' : 'text-emerald-100/80 hover:bg-white/10' }}">
+                                {{ $namaArsip }}
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @else
+                <a href="{{ $url }}"
+                   class="block rounded-lg px-3 py-2 text-sm font-medium {{ $aktif ? 'bg-white/15 text-white' : 'text-emerald-100/80 hover:bg-white/10' }}">
+                    {{ $teks }}
+                </a>
+            @endif
         @endforeach
 
         <div class="mt-3 border-t border-white/10 pt-3">

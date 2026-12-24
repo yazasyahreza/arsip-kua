@@ -1,4 +1,4 @@
-<div class="bg-white shadow-sm sm:rounded-lg p-6">
+<div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
     <h3 class="font-semibold text-gray-900 mb-1">Pengurus</h3>
     <p class="mb-4 text-xs text-gray-500">Baris yang namanya kosong diabaikan. Pengurus bersifat opsional.</p>
     <div class="space-y-3">

@@ -43,6 +43,7 @@ class PenggunaController extends Controller
             ->when($cari !== '', function (Builder $q) use ($cari) {
                 $q->where(function (Builder $w) use ($cari) {
                     $w->where('name', 'like', "%{$cari}%")
+                      ->orWhere('username', 'like', "%{$cari}%")
                       ->orWhere('email', 'like', "%{$cari}%");
                 });
             })
@@ -74,8 +75,11 @@ class PenggunaController extends Controller
             $request->merge(['role' => User::ROLE_PETUGAS]);
         }
 
+        $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'regex:/^[a-z0-9._]{4,30}$/', 'unique:users,username'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'no_hp' => ['nullable', 'string', 'max:20'],
             'role' => ['required', Rule::in($adalahAdmin
@@ -91,6 +95,7 @@ class PenggunaController extends Controller
         $baru = User::create([
             'kua_id' => $adalahAdmin ? $data['kua_id'] : $saya->kua_id,
             'name' => $data['name'],
+            'username' => $data['username'],
             'email' => $data['email'],
             'no_hp' => $data['no_hp'] ?? null,
             'role' => $data['role'],
@@ -102,13 +107,14 @@ class PenggunaController extends Controller
         ]);
 
         LogAktivitas::catat('tambah', 'users', $baru->id, null, [
-            'name' => $baru->name, 'email' => $baru->email,
+            'name' => $baru->name, 'username' => $baru->username, 'email' => $baru->email,
             'role' => $baru->role, 'bidang' => $baru->bidang, 'kua_id' => $baru->kua_id,
         ]);
 
         return redirect()->route('pengguna.index')->with('sandi_baru', [
             'jenis' => 'dibuat',
             'nama' => $baru->name,
+            'username' => $baru->username,
             'email' => $baru->email,
             'sandi' => $sandi,
         ]);
@@ -125,18 +131,21 @@ class PenggunaController extends Controller
     {
         $target = $this->dapatDikelola()->findOrFail($pengguna);
 
+        $request->merge(['username' => strtolower(trim((string) $request->input('username')))]);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'regex:/^[a-z0-9._]{4,30}$/', Rule::unique('users', 'username')->ignore($target->id)],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($target->id)],
             'no_hp' => ['nullable', 'string', 'max:20'],
         ] + ($target->isPetugas()
             ? ['bidang' => ['required', Rule::in(array_keys(Kategori::semua()))]]
             : []), $this->pesan());
 
-        $lama = $target->only(['name', 'email', 'no_hp', 'bidang']);
+        $lama = $target->only(['name', 'username', 'email', 'no_hp', 'bidang']);
         $target->update($data);
 
-        LogAktivitas::catat('ubah', 'users', $target->id, $lama, $target->only(['name', 'email', 'no_hp', 'bidang']));
+        LogAktivitas::catat('ubah', 'users', $target->id, $lama, $target->only(['name', 'username', 'email', 'no_hp', 'bidang']));
 
         return redirect()->route('pengguna.index')->with('status', "Data {$target->name} berhasil diperbarui.");
     }
@@ -157,6 +166,7 @@ class PenggunaController extends Controller
         return redirect()->route('pengguna.index')->with('sandi_baru', [
             'jenis' => 'direset',
             'nama' => $target->name,
+            'username' => $target->username,
             'email' => $target->email,
             'sandi' => $sandi,
         ]);
@@ -196,6 +206,9 @@ class PenggunaController extends Controller
     {
         return [
             'name.required' => 'Nama wajib diisi.',
+            'username.required' => 'Username wajib diisi.',
+            'username.regex' => 'Username 4-30 karakter: huruf kecil, angka, titik, atau garis bawah, tanpa spasi.',
+            'username.unique' => 'Username ini sudah dipakai akun lain.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email ini sudah dipakai akun lain.',

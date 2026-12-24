@@ -23,7 +23,7 @@ class PastikanAkunAktif
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => 'Akun Anda sudah dinonaktifkan. Silakan hubungi Kepala KUA.',
+                'login' => 'Akun Anda sudah dinonaktifkan. Silakan hubungi Kepala KUA.',
             ]);
         }
 

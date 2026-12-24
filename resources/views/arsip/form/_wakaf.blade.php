@@ -1,4 +1,4 @@
-<div class="bg-white shadow-sm sm:rounded-lg p-6">
+<div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
     <h3 class="font-semibold text-gray-900 mb-4">Data wakaf</h3>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <x-isian name="wakaf.no_aiw" label="Nomor AIW (Akta Ikrar Wakaf)" :value="data_get($data, 'wakaf.no_aiw')" />
@@ -13,7 +13,7 @@
 </div>
 
 @foreach (['wakif' => 'Wakif (pemberi wakaf)', 'nazhir' => 'Nazhir (pengelola wakaf)'] as $peran => $judulBagian)
-    <div class="bg-white shadow-sm sm:rounded-lg p-6">
+    <div class="bg-white shadow-sm rounded-lg p-5 sm:p-6">
         <h3 class="font-semibold text-gray-900 mb-4">{{ $judulBagian }}</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <x-isian :name="$peran . '.nama'" label="Nama" :wajib="$peran === 'wakif'" :value="data_get($data, $peran . '.nama')" />

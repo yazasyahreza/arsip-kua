@@ -40,6 +40,7 @@ class DatabaseSeeder extends Seeder
             [
                 'kua_id' => $kua->id,
                 'name' => 'Kepala KUA Paiton',
+                'username' => 'kepala',
                 'role' => User::ROLE_KEPALA_KUA,
                 'password' => $sandiKepala,
                 'is_active' => true,
@@ -53,6 +54,7 @@ class DatabaseSeeder extends Seeder
             [
                 'kua_id' => null,
                 'name' => 'Admin Kabupaten',
+                'username' => 'admin',
                 'role' => User::ROLE_ADMIN_KABUPATEN,
                 'password' => $sandiAdmin,
                 'is_active' => true,
