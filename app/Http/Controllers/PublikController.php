@@ -38,6 +38,7 @@ class PublikController extends Controller
             'hasil' => null,
             'nama' => '',
             'tanggal' => '',
+            'jumlah' => $this->jumlahLembaga(),
         ]);
     }
 
@@ -109,7 +110,20 @@ class PublikController extends Controller
             'hasil' => $hasil,
             'nama' => $nama,
             'tanggal' => $data['tanggal_akad'] ?? '',
+            'jumlah' => $this->jumlahLembaga(),
         ]);
+    }
+
+    /** Jumlah data lembaga yang boleh tampil ke publik, untuk kotak di beranda. */
+    private function jumlahLembaga(): array
+    {
+        $tampil = fn($a) => $a->where('tampil_publik', true);
+
+        return [
+            'masjid' => Masjid::query()->whereHas('arsip', $tampil)->count(),
+            'majelis' => MajelisTaklim::query()->whereHas('arsip', $tampil)->count(),
+            'wakaf' => Wakaf::query()->whereHas('arsip', $tampil)->count(),
+        ];
     }
 
     /** Daftar masjid, majelis taklim, atau wakaf. Data lembaga, bukan data pribadi. */
@@ -134,11 +148,7 @@ class PublikController extends Controller
             'wakaf' => Wakaf::query()
                 ->select('id', 'arsip_id', 'jenis_harta', 'peruntukan', 'desa', 'tgl_ikrar')
                 ->when($cari !== '', fn($q) => $q->where(fn($w) => $w
-                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)
-                    // Boleh dicari lewat nama nazhir (wakif sengaja tidak ikut dicari)
-                    ->orWhereHas('pihak', fn($p) => $p->where('peran', 'nazhir')->where('nama', 'like', $like))))
-                // Hanya nama nazhir yang dimuat, wakif dan alamat tidak pernah ikut
-                ->with(['pihak' => fn($p) => $p->where('peran', 'nazhir')->select('id', 'wakaf_id', 'peran', 'nama')])
+                    ->where('peruntukan', 'like', $like)->orWhere('jenis_harta', 'like', $like)->orWhere('desa', 'like', $like)))
                 ->orderByDesc('tgl_ikrar')->orderByDesc('id'),
         };
 

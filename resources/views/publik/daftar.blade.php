@@ -1,105 +1,77 @@
 @php
-    $placeholderCari = [
-        'masjid' => 'Cari nama masjid, desa, atau alamat',
-        'majelis' => 'Cari nama majelis, pengasuh, atau desa',
-        'wakaf' => 'Cari peruntukan, jenis harta, nazhir, atau desa',
+    $keterangan = [
+        'masjid' => 'Masjid dan musala yang tercatat di arsip KUA.',
+        'majelis' => 'Majelis taklim beserta pengasuhnya yang tercatat di arsip KUA.',
+        'wakaf' => 'Harta wakaf beserta peruntukannya yang tercatat di arsip KUA.',
     ][$jenis];
 @endphp
 <x-publik-layout :judul="$judul">
 
-    <section class="border-b border-[#0F3D2E]/15">
-        <div class="max-w-6xl mx-auto px-4 py-10 lg:py-12">
-            <p class="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8A6D1F]">
-                <span class="h-px w-8 bg-[#8A6D1F]"></span> Data lembaga
-            </p>
-            <h1 class="font-judul mt-3 text-3xl font-bold text-[#0F3D2E] sm:text-4xl">{{ $judul }}</h1>
-            <p class="mt-2 text-gray-700">Data yang tercatat di arsip KUA. Hanya untuk dilihat.</p>
+    <section class="relative isolate overflow-hidden bg-[#0F3D2E] text-white">
+        <x-pola-islami />
+        <div class="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-12 lg:items-center">
+            <div class="min-w-0 lg:col-span-7">
+                <h1 class="font-display break-words text-[clamp(2.5rem,11vw,5rem)] leading-[0.95]">{{ $judul }}</h1>
+                <p class="mt-6 max-w-md text-lg leading-relaxed text-emerald-100">{{ $keterangan }}</p>
+                <p class="mt-8 flex items-baseline gap-3 border-t border-white/25 pt-5">
+                    <span class="font-display text-6xl leading-none tabular-nums text-amber-400">{{ $data->total() }}</span>
+                    <span class="text-sm font-bold">{{ $cari !== '' ? 'data cocok dengan pencarian' : 'data tercatat' }}</span>
+                </p>
+            </div>
+            <div class="min-w-0 lg:col-span-5">
+                <x-mihrab-ayat :jenis="$jenis" />
+            </div>
         </div>
     </section>
 
-    <div class="max-w-6xl mx-auto px-4 py-10">
-        <div
-            class="overflow-hidden rounded-md border border-[#0F3D2E]/25 bg-white shadow-[5px_5px_0_0_rgba(15,61,46,0.1)]">
+    <div class="mx-auto max-w-6xl px-5 pb-16 pt-8 sm:px-8 sm:pb-24 sm:pt-12">
+        <form method="GET" action="{{ route('publik.daftar', $jenis) }}" class="flex items-stretch gap-4 border-b-2 border-[#0F3D2E] focus-within:border-amber-500">
+            <label for="q" class="sr-only">Kata kunci</label>
+            <input id="q" type="search" name="q" value="{{ $cari }}"
+                placeholder="{{ ['masjid' => 'Cari nama, desa, atau alamat', 'majelis' => 'Cari nama, pengasuh, atau desa', 'wakaf' => 'Cari peruntukan, jenis, atau desa'][$jenis] }}"
+                class="min-w-0 flex-1 border-0 bg-transparent px-0 py-4 text-lg font-semibold placeholder:font-normal placeholder:text-[#55645C]/70 focus:ring-0">
+            <button class="shrink-0 px-2 font-bold hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F3D2E]">Cari</button>
+        </form>
 
-            <form method="GET" action="{{ route('publik.daftar', $jenis) }}"
-                class="flex flex-col gap-3 border-b border-[#0F3D2E]/15 p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p class="text-sm text-gray-600">
-                    <span class="font-judul text-lg font-bold text-[#0F3D2E]">{{ $data->total() }}</span> data tercatat
-                </p>
-                <div class="flex gap-2">
-                    <input type="text" name="q" value="{{ $cari }}"
-                        placeholder="{{ $placeholderCari }}"
-                        class="w-full sm:w-72 rounded-md border-gray-300 shadow-sm text-sm focus:border-[#1B6B4A] focus:ring-[#1B6B4A]">
-                    <button
-                        class="rounded-md bg-[#0F3D2E] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1B6B4A]">Cari</button>
-                </div>
-            </form>
+        <ul>
+            @forelse ($data as $d)
+                @php
+                    $alamat = trim(($d->alamat ?? '') . ' ' . ($d->desa ? '(' . $d->desa . ')' : '')) ?: '-';
+                    [$utama, $rincian] = match ($jenis) {
+                        'masjid' => [$d->nama, ['Jenis' => ucfirst($d->jenis), 'Tahun berdiri' => $d->tahun_berdiri ?? '-', 'Alamat' => $alamat]],
+                        'majelis' => [$d->nama, ['Pengasuh' => $d->pengasuh ?? '-', 'Tahun berdiri' => $d->tahun_berdiri ?? '-', 'Alamat' => $alamat]],
+                        'wakaf' => [$d->peruntukan ?? '-', ['Jenis harta' => $d->jenis_harta ?? '-', 'Tahun ikrar' => $d->tgl_ikrar ? $d->tgl_ikrar->format('Y') : '-', 'Desa' => $d->desa ?? '-']],
+                    };
+                    $rincian['KUA'] = $d->arsip->kua->nama ?? '-';
+                @endphp
+                <li class="grid gap-4 border-b border-[#0F3D2E]/20 py-7 lg:grid-cols-12 lg:gap-8">
+                    <div class="min-w-0 lg:col-span-5">
+                        @if ($jenis === 'wakaf')
+                            <p class="text-sm text-[#55645C]">Peruntukan</p>
+                        @endif
+                        <h2 class="font-display break-words text-2xl leading-tight sm:text-3xl">{{ $utama }}</h2>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-4 text-sm lg:col-span-7 lg:grid-cols-4">
+                        @foreach ($rincian as $label => $isi)
+                            <div class="min-w-0 {{ in_array($label, ['Alamat', 'Desa', 'KUA']) ? 'col-span-2 lg:col-span-1' : '' }}">
+                                <dt class="text-[#55645C]">{{ $label }}</dt>
+                                <dd class="break-words font-bold">{{ $isi }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </li>
+            @empty
+                <li class="py-14 text-[#55645C]">
+                    @if ($cari !== '')
+                        Tidak ada data yang cocok dengan "{{ $cari }}".
+                        <a href="{{ route('publik.daftar', $jenis) }}" class="font-bold text-[#0F3D2E] underline">Tampilkan semua data</a>
+                    @else
+                        Belum ada data yang bisa ditampilkan.
+                    @endif
+                </li>
+            @endforelse
+        </ul>
 
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead
-                        class="border-b-2 border-[#0F3D2E]/70 text-left text-[11px] uppercase tracking-widest text-[#0F3D2E]">
-                        <tr>
-                            @if ($jenis === 'masjid')
-                                <th class="px-4 py-3">Nama</th>
-                                <th class="px-4 py-3">Jenis</th>
-                                <th class="px-4 py-3">Alamat</th>
-                                <th class="px-4 py-3">Tahun berdiri</th>
-                            @elseif ($jenis === 'majelis')
-                                <th class="px-4 py-3">Nama</th>
-                                <th class="px-4 py-3">Pengasuh</th>
-                                <th class="px-4 py-3">Alamat</th>
-                                <th class="px-4 py-3">Tahun berdiri</th>
-                            @else
-                                <th class="px-4 py-3">Peruntukan</th>
-                                <th class="px-4 py-3">Jenis harta</th>
-                                <th class="px-4 py-3">Nama Nazhir</th>
-                                <th class="px-4 py-3">Desa</th>
-                                <th class="px-4 py-3">Tahun ikrar</th>
-                            @endif
-                            <th class="px-4 py-3">KUA</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-[#0F3D2E]/10">
-                        @forelse ($data as $d)
-                            <tr class="transition hover:bg-amber-50">
-                                @if ($jenis === 'masjid')
-                                    <td class="px-4 py-3.5 font-semibold text-gray-900">{{ $d->nama }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ ucfirst($d->jenis) }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">
-                                        {{ trim(($d->alamat ?? '') . ' ' . ($d->desa ? '(' . $d->desa . ')' : '')) ?: '-' }}
-                                    </td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ $d->tahun_berdiri ?? '-' }}</td>
-                                @elseif ($jenis === 'majelis')
-                                    <td class="px-4 py-3.5 font-semibold text-gray-900">{{ $d->nama }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ $d->pengasuh ?? '-' }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">
-                                        {{ trim(($d->alamat ?? '') . ' ' . ($d->desa ? '(' . $d->desa . ')' : '')) ?: '-' }}
-                                    </td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ $d->tahun_berdiri ?? '-' }}</td>
-                                @else
-                                    <td class="px-4 py-3.5 font-semibold text-gray-900">{{ $d->peruntukan ?? '-' }}
-                                    </td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ $d->jenis_harta ?? '-' }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">
-                                        {{ $d->pihak->firstWhere('peran', 'nazhir')?->nama ?? '-' }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">{{ $d->desa ?? '-' }}</td>
-                                    <td class="px-4 py-3.5 text-gray-600">
-                                        {{ $d->tgl_ikrar ? $d->tgl_ikrar->format('Y') : '-' }}</td>
-                                @endif
-                                <td class="px-4 py-3.5 text-gray-600">{{ $d->arsip->kua->nama ?? '-' }}</td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="{{ $jenis === 'wakaf' ? 6 : 5 }}"
-                                    class="px-4 py-12 text-center text-gray-500">Belum ada data yang
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <div class="mt-6">{{ $data->links() }}</div>
+        <div class="mt-8">{{ $data->links() }}</div>
     </div>
 </x-publik-layout>

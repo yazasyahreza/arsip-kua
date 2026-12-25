@@ -1,240 +1,230 @@
 @php
     $kelasInput =
-        'block mt-1 w-full rounded-md border-gray-300 shadow-sm text-sm py-2.5 focus:border-[#1B6B4A] focus:ring-[#1B6B4A]';
-
-    // Baris contoh pada halaman register kosong (hiasan saja, bukan data)
-    $barisContoh = [[52, 40, false], [64, 48, false], [44, 56, false], [58, 46, true]];
+        'mt-1 block w-full rounded-none border-0 border-b-2 border-[#0F3D2E] bg-transparent px-0 py-3 text-xl font-bold placeholder:text-base placeholder:font-normal placeholder:text-[#55645C]/70 focus:border-amber-500 focus:ring-0 focus:shadow-[0_2px_0_0_#F59E0B]';
 
     $ketentuan = [
-        [
-            'Nama lengkap dan tanggal akad harus cocok',
-            'Pencarian dibatasi agar data pernikahan tidak bisa ditelusuri sembarangan.',
-        ],
-        [
-            'Yang tampil hanya nama, tanggal dan tempat akad',
-            'NIK, alamat, dan data pribadi lain tidak pernah ditampilkan kepada umum.',
-        ],
-        ['Hasil bukan dokumen resmi', 'Untuk keperluan resmi, gunakan buku nikah atau hubungi KUA yang bersangkutan.'],
+        ['Nama lengkap dan tanggal akad harus cocok', 'Agar data pernikahan tidak bisa ditelusuri sembarangan.'],
+        ['Yang tampil hanya nama, tanggal, dan tempat akad', 'NIK, alamat, dan data pribadi lain tidak ditampilkan.'],
+        ['Hasil bukan dokumen resmi', 'Untuk keperluan resmi, gunakan buku nikah atau hubungi KUA.'],
     ];
 
-    // Bila ada error validasi pencarian, halaman digulir kembali ke formulir
+    // Pengunjung yang sudah mencari (atau terkena error validasi) dianggap sudah membaca ketentuan
     $adaError = $errors->hasAny(['nama', 'tanggal_akad', 'jawaban']);
+    $sudahLewat = $hasil !== null || $adaError;
+
+    $daftarData = [
+        ['masjid', 'Masjid dan musala'],
+        ['majelis', 'Majelis taklim'],
+        ['wakaf', 'Tanah wakaf'],
+    ];
 @endphp
 <x-publik-layout judul="Pencarian Data Pernikahan">
 
-    {{-- 1. Ketentuan pencarian: ringkas, berlaku untuk formulir di bawahnya --}}
-    <section id="ketentuan" class="scroll-mt-24 border-b border-[#0F3D2E]/15">
-        <div class="max-w-6xl mx-auto px-4 pt-10 pb-10 lg:pt-14">
-            <p class="flex items-center gap-3 text-xs font-bold uppercase tracking-[0.2em] text-[#8A6D1F]">
-                <span class="h-px w-8 bg-[#8A6D1F]"></span> Arsip nikah
-            </p>
-            <h1 class="font-judul mt-3 text-4xl font-bold leading-[1.1] text-[#0F3D2E] sm:text-5xl">
-                Sudah tercatat<br class="hidden sm:block"> di arsip KUA?
-            </h1>
-            <p class="mt-4 text-lg text-gray-700">
-                Cari catatan pernikahan dengan nama lengkap dan tanggal akad.
-            </p>
+    <div x-data="{
+        dibaca: [{{ $sudahLewat ? 'true, true, true' : 'false, false, false' }}],
+        get semua() { return this.dibaca.every(Boolean) },
+        get jumlah() { return this.dibaca.filter(Boolean).length },
+        simpan() {
+            try { sessionStorage.setItem('ketentuan_dibaca', '1'); } catch (e) {}
+        },
+        init() {
+            try {
+                if (sessionStorage.getItem('ketentuan_dibaca') === '1') this.dibaca = [true, true, true];
+            } catch (e) {}
+            if (this.semua) this.simpan();
+            this.$watch('dibaca', () => { if (this.semua) this.simpan(); });
+            @if($adaError)
+            this.$nextTick(() => document.getElementById('cari').scrollIntoView());
+            @endif
+        }
+    }">
 
-            <div
-                class="mt-8 rounded-md border border-[#0F3D2E]/25 bg-white p-5 shadow-[5px_5px_0_0_rgba(15,61,46,0.12)]">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <h2 class="font-judul text-xl font-bold text-[#0F3D2E]">Ketentuan pencarian</h2>
-                        <p class="mt-0.5 text-sm text-gray-500">Berlaku untuk formulir pencarian nikah di bawah.</p>
-                    </div>
-                    <a href="#cari"
-                        class="shrink-0 whitespace-nowrap text-sm font-semibold text-[#1B6B4A] hover:underline">
-                        Ke formulir <span aria-hidden="true">&darr;</span>
+        {{-- Judul utama --}}
+        <section class="relative isolate overflow-hidden bg-[#0F3D2E] text-white">
+            <x-pola-islami />
+            <div class="mx-auto grid max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-12 lg:items-center">
+                <div class="min-w-0 lg:col-span-7">
+                    <h1 class="font-display text-[clamp(3rem,15vw,6.5rem)] leading-[0.95]">Sudah tercatat?</h1>
+                    <p class="mt-6 max-w-lg text-lg leading-relaxed text-emerald-100">
+                        Cek catatan pernikahan di arsip KUA Kecamatan Paiton dari rumah, cukup dengan nama lengkap dan tanggal akad.
+                    </p>
+                    <a href="#cari" class="mt-8 inline-block bg-amber-400 px-8 py-4 font-bold text-[#0F3D2E] transition hover:bg-white focus:outline-none focus-visible:ring-4 focus-visible:ring-white">
+                        Cari data nikah
                     </a>
                 </div>
-
-                <ol
-                    class="mt-4 grid divide-y divide-dashed divide-[#0F3D2E]/25 border-t border-dashed border-[#0F3D2E]/25 md:grid-cols-3 md:divide-x md:divide-y-0">
-                    @foreach (['Nama lengkap dan tanggal akad harus cocok.', 'Yang tampil hanya nama, tanggal, dan tempat akad.', 'Hasil bukan dokumen resmi.'] as $teksKetentuan)
-                        <li class="flex items-center gap-3 py-3 md:px-5 md:py-4 md:first:pl-0 md:last:pr-0">
-                            <span
-                                class="font-judul flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#0F3D2E] text-sm font-bold text-[#B8860B]">
-                                {{ $loop->iteration }}
-                            </span>
-                            <span class="text-sm font-semibold leading-snug text-gray-900">{{ $teksKetentuan }}</span>
-                        </li>
-                    @endforeach
-                </ol>
+                <div class="min-w-0 lg:col-span-5">
+                    <x-mihrab-ayat jenis="nikah" />
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
 
-    {{-- 2. Meja kerja: formulir di kiri, halaman register (hasil) di kanan --}}
-    <section id="cari" class="scroll-mt-24 bg-[#EFE8D8]/40"
-        @if ($adaError) x-data x-init="$nextTick(() => $el.scrollIntoView())" @endif>
-        <div class="max-w-6xl mx-auto px-4 py-12 grid gap-10 lg:grid-cols-12 lg:items-start">
+        {{-- Ketentuan di atas; di bawahnya formulir (kiri) dan hasil pencarian (kanan) --}}
+        <section id="cari" class="mx-auto max-w-6xl scroll-mt-16 px-5 py-14 sm:px-8 sm:py-24">
+            <h2 class="font-display text-4xl leading-none sm:text-6xl">Cari data pernikahan</h2>
 
-            {{-- Formulir --}}
-            <div class="lg:col-span-5">
-                <form method="POST" action="{{ route('publik.nikah') }}#hasil" autocomplete="off"
-                    class="rounded-md border border-[#0F3D2E]/25 bg-white p-5 shadow-[5px_5px_0_0_rgba(15,61,46,0.12)]">
-                    @csrf
+            <div class="mt-10 border-t-2 border-[#0F3D2E] pt-10">
 
-                    <div class="mb-4 border-b border-dashed border-[#0F3D2E]/30 pb-3">
-                        <h2 class="font-judul text-xl font-bold text-[#0F3D2E]">Formulir pencarian nikah</h2>
-                        <p class="mt-0.5 text-xs text-gray-500">
-                            Isi sesuai <a href="#ketentuan" class="font-semibold text-[#0F3D2E] underline">tiga
-                                ketentuan
-                                di atas</a>. Kolom bertanda <span class="text-red-600">*</span> wajib diisi.
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <div class="sm:col-span-2">
-                            <label for="nama" class="block text-sm font-semibold text-gray-800">Nama lengkap <span
-                                    class="text-red-600">*</span></label>
-                            <input id="nama" name="nama" type="text" value="{{ old('nama', $nama) }}"
-                                required placeholder="Nama lengkap salah satu mempelai" class="{{ $kelasInput }}">
-                            <x-input-error :messages="$errors->get('nama')" class="mt-1" />
+                    {{-- Langkah 1: ketentuan --}}
+                    <div id="ketentuan" class="scroll-mt-20">
+                        <div class="flex items-baseline gap-4">
+                            <span class="font-display text-5xl leading-none text-amber-500" aria-hidden="true">1</span>
+                            <h3 class="font-display text-2xl leading-tight">Setujui ketentuan</h3>
                         </div>
 
-                        <div>
-                            <label for="tanggal_akad" class="block text-sm font-semibold text-gray-800">Tanggal akad
-                                <span class="text-red-600">*</span></label>
-                            <input id="tanggal_akad" name="tanggal_akad" type="date" required
-                                value="{{ old('tanggal_akad', $tanggal) }}" class="{{ $kelasInput }}">
-                            <x-input-error :messages="$errors->get('tanggal_akad')" class="mt-1" />
-                        </div>
-
-                        <div>
-                            <label for="jawaban" class="block text-sm font-semibold text-gray-800">{{ $pertanyaan }}
-                                <span class="text-red-600">*</span></label>
-                            <input id="jawaban" name="jawaban" type="text" inputmode="numeric" required
-                                placeholder="Jawaban" class="{{ $kelasInput }}">
-                            <x-input-error :messages="$errors->get('jawaban')" class="mt-1" />
-                        </div>
-
-                        {{-- Kolom jebakan robot: disembunyikan dari manusia --}}
-                        <div style="position:absolute;left:-9999px;top:-9999px;" aria-hidden="true">
-                            <label for="situs">Jangan diisi</label>
-                            <input id="situs" name="situs" type="text" tabindex="-1" autocomplete="off">
-                        </div>
-
-                        <div class="sm:col-span-2">
-                            <button type="submit"
-                                class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#0F3D2E] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1B6B4A] focus:outline-none focus:ring-2 focus:ring-[#1B6B4A] focus:ring-offset-2">
-                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2"
-                                    stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                        d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-                                </svg>
-                                Cari
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-
-            {{-- Halaman register: tempat hasil pencarian tercatat --}}
-            <div id="hasil" class="scroll-mt-24 lg:col-span-7">
-                <div class="relative">
-                    <div class="absolute inset-0 -rotate-1 rounded-sm bg-[#EAE1CC] ring-1 ring-[#0F3D2E]/10"
-                        aria-hidden="true"></div>
-
-                    <div
-                        class="relative rounded-sm bg-[#FFFDF7] p-5 shadow-[0_22px_40px_-14px_rgba(15,61,46,0.4)] ring-1 ring-[#0F3D2E]/15 sm:p-6 {{ $hasil !== null && $hasil->isNotEmpty() ? 'pb-16' : '' }}">
-
-                        <div class="flex items-end justify-between gap-4 border-b-2 border-[#0F3D2E]/70 pb-2">
-                            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-[#0F3D2E]">
-                                Register nikah &middot; Hasil pencarian
-                            </p>
-                            <p class="font-mono text-[11px] text-[#0F3D2E]/60">
-                                {{ $hasil === null ? 'menunggu pencarian' : $hasil->count() . ' catatan' }}
-                            </p>
-                        </div>
-
-                        @if ($hasil === null)
-                            {{-- Belum mencari: halaman register kosong --}}
-                            <div aria-hidden="true">
-                                @foreach ($barisContoh as $i => [$lebarSuami, $lebarIstri, $sorot])
-                                    <div
-                                        class="grid grid-cols-[2rem_1fr_5rem] items-center gap-3 border-b border-[#0F3D2E]/15 py-3.5 {{ $sorot ? 'bg-amber-200/50 -mx-5 px-5 sm:-mx-6 sm:px-6' : '' }}">
-                                        <span
-                                            class="font-mono text-[11px] text-[#0F3D2E]/40">{{ str_pad($i + 1, 2, '0', STR_PAD_LEFT) }}</span>
-                                        <span class="flex flex-col gap-1.5">
-                                            <span
-                                                class="h-2 rounded-full {{ $sorot ? 'bg-[#0F3D2E]/50' : 'bg-[#0F3D2E]/15' }}"
-                                                style="width: {{ $lebarSuami }}%"></span>
-                                            <span
-                                                class="h-2 rounded-full {{ $sorot ? 'bg-[#0F3D2E]/50' : 'bg-[#0F3D2E]/15' }}"
-                                                style="width: {{ $lebarIstri }}%"></span>
+                        <ul class="mt-5 grid md:grid-cols-3 md:gap-8">
+                            @foreach ($ketentuan as [$judulKetentuan, $isiKetentuan])
+                                <li class="border-b border-[#0F3D2E]/15">
+                                    <label class="flex cursor-pointer select-none items-start gap-4 py-4">
+                                        <input type="checkbox" x-model="dibaca[{{ $loop->index }}]"
+                                            class="mt-0.5 h-6 w-6 shrink-0 rounded-none border-2 border-[#0F3D2E] text-[#0F3D2E] focus:ring-amber-500">
+                                        <span>
+                                            <span class="block font-bold leading-snug">{{ $judulKetentuan }}</span>
+                                            <span class="mt-1 block text-sm leading-relaxed text-[#55645C]">{{ $isiKetentuan }}</span>
                                         </span>
-                                        <span
-                                            class="h-2 rounded-full {{ $sorot ? 'bg-[#0F3D2E]/40' : 'bg-[#0F3D2E]/10' }}"></span>
-                                    </div>
-                                @endforeach
+                                    </label>
+                                </li>
+                            @endforeach
+                        </ul>
+
+                        <div class="mt-4 grid grid-cols-3 gap-1.5" aria-hidden="true">
+                            <template x-for="i in 3" :key="i">
+                                <span class="h-1.5" :class="jumlah >= i ? 'bg-amber-400' : 'bg-[#0F3D2E]/10'"></span>
+                            </template>
+                        </div>
+                        <p class="mt-2 text-sm font-bold tabular-nums" aria-live="polite" x-text="jumlah + ' dari 3 dicentang'"></p>
+                    </div>
+
+                <div class="mt-12 grid gap-10 lg:grid-cols-12 lg:gap-14">
+                    {{-- Langkah 2: formulir --}}
+                    <form method="POST" action="{{ route('publik.nikah') }}#hasil" autocomplete="off" class="min-w-0 lg:col-span-5">
+                        @csrf
+
+                        <div class="flex items-baseline gap-4">
+                            <span class="font-display text-5xl leading-none text-amber-500" aria-hidden="true">2</span>
+                            <h3 class="font-display text-2xl leading-tight">Isi data</h3>
+                        </div>
+
+                        <p x-show="!semua" x-cloak class="mt-4 text-sm text-[#55645C]">
+                            Formulir terkunci sampai <a href="#ketentuan" class="font-bold text-[#0F3D2E] underline">ketiga ketentuan dicentang</a>.
+                        </p>
+
+                        <fieldset :disabled="!semua" class="mt-6 min-w-0 transition" :class="semua ? '' : 'opacity-40'">
+                            <div class="grid grid-cols-1 gap-x-6 gap-y-7 sm:grid-cols-2">
+                                <div class="sm:col-span-2">
+                                    <label for="nama" class="block text-sm font-bold">Nama lengkap salah satu mempelai</label>
+                                    <input id="nama" name="nama" type="text" value="{{ old('nama', $nama) }}" required
+                                        placeholder="Tulis sesuai buku nikah" class="{{ $kelasInput }}">
+                                    <x-input-error :messages="$errors->get('nama')" class="mt-2" />
+                                </div>
+
+                                <div class="min-w-0">
+                                    <label for="tanggal_akad" class="block text-sm font-bold">Tanggal akad</label>
+                                    <input id="tanggal_akad" name="tanggal_akad" type="date" required
+                                        value="{{ old('tanggal_akad', $tanggal) }}" class="{{ $kelasInput }}">
+                                    <x-input-error :messages="$errors->get('tanggal_akad')" class="mt-2" />
+                                </div>
+
+                                <div class="min-w-0">
+                                    <label for="jawaban" class="block text-sm font-bold">{{ $pertanyaan }}</label>
+                                    <input id="jawaban" name="jawaban" type="text" inputmode="numeric" required
+                                        placeholder="Tulis angkanya" class="{{ $kelasInput }}">
+                                    <x-input-error :messages="$errors->get('jawaban')" class="mt-2" />
+                                </div>
+
+                                {{-- Kolom jebakan robot: disembunyikan dari manusia --}}
+                                <div style="position:absolute;left:-9999px;top:-9999px;" aria-hidden="true">
+                                    <label for="situs">Jangan diisi</label>
+                                    <input id="situs" name="situs" type="text" tabindex="-1" autocomplete="off">
+                                </div>
+
+                                <div class="sm:col-span-2">
+                                    <button type="submit"
+                                        class="w-full bg-[#0F3D2E] px-6 py-4 text-base font-bold text-white transition hover:bg-[#1B6B4A] focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-400 disabled:cursor-not-allowed">
+                                        Cari data
+                                    </button>
+                                </div>
+                        </div>
+                        </fieldset>
+                    </form>
+
+                {{-- Hasil pencarian --}}
+                <div id="hasil" class="min-w-0 scroll-mt-20 lg:col-span-7" aria-live="polite">
+                    @if ($hasil === null)
+                        <div class="flex h-full min-h-[16rem] flex-col justify-between gap-10 bg-[#EEF3EF] p-6 sm:p-10">
+                            <p class="font-bold">Hasil pencarian</p>
+                            <div>
+                                <p class="font-display text-4xl leading-none text-[#0F3D2E]/30 sm:text-6xl">Belum ada pencarian</p>
+                                <p class="mt-4 max-w-sm text-sm leading-relaxed text-[#55645C]">Nama mempelai, tanggal akad, dan KUA tempat tercatat akan tampil di sini.</p>
                             </div>
-                            <p class="mt-6 text-center text-sm text-gray-500">
-                                Isi formulir pencarian, lalu tekan <strong class="text-[#0F3D2E]">Cari</strong>.<br
-                                    class="hidden sm:block">
-                                Hasilnya akan tercatat di halaman ini.
+                        </div>
+                    @elseif ($hasil->isEmpty())
+                        <div class="h-full border-t-8 border-amber-400 bg-[#EEF3EF] p-6 sm:p-10">
+                            <h3 class="font-display text-4xl leading-none sm:text-5xl">Data tidak ditemukan</h3>
+                            <p class="mt-6 leading-relaxed text-[#55645C]">
+                                Tidak ada data yang cocok di arsip KUA yang terdaftar pada sistem ini. Hal ini
+                                <strong class="text-[#0F3D2E]">tidak berarti</strong> yang bersangkutan belum menikah, karena pernikahan bisa saja
+                                tercatat di KUA lain, belum dimasukkan ke sistem, atau penulisan namanya berbeda.
+                                Untuk kepastian, <a href="#kontak" class="font-bold text-[#0F3D2E] underline">hubungi petugas</a>.
                             </p>
-                        @elseif ($hasil->isEmpty())
-                            {{-- Tidak ditemukan: pesan netral --}}
-                            <div class="mt-6 border-l-4 border-[#B8860B] bg-white p-5">
-                                <p class="font-judul text-xl font-bold text-[#0F3D2E]">Data tidak ditemukan</p>
-                                <p class="mt-2 text-sm leading-relaxed text-gray-700">
-                                    Tidak ada data yang cocok di arsip KUA yang terdaftar pada sistem ini. Hal ini
-                                    <strong>tidak berarti</strong> yang bersangkutan belum menikah, karena pernikahan
-                                    bisa saja tercatat di KUA lain, belum dimasukkan ke sistem, atau penulisan namanya
-                                    berbeda. Untuk kepastian, hubungi KUA terkait.
-                                </p>
-                            </div>
-                        @else
-                            {{-- Ditemukan: tiap hasil menjadi satu baris register --}}
-                            <ol>
+                        </div>
+                    @else
+                        <div class="h-full border-t-8 border-[#0F3D2E] bg-[#EEF3EF] p-6 sm:p-10">
+                            <h3 class="font-bold">{{ $hasil->count() }} catatan ditemukan</h3>
+
+                            <ul class="mt-4">
                                 @foreach ($hasil as $h)
                                     @php
                                         $suami = $h->calonPengantin->firstWhere('peran', 'suami');
                                         $istri = $h->calonPengantin->firstWhere('peran', 'istri');
                                     @endphp
-                                    <li
-                                        class="grid grid-cols-[2rem_1fr] gap-x-3 gap-y-2 border-b border-[#0F3D2E]/15 py-4 transition hover:bg-amber-100/50 sm:grid-cols-[2rem_1fr_9rem]">
-                                        <span
-                                            class="pt-1 font-mono text-[11px] text-[#0F3D2E]/50">{{ str_pad($loop->iteration, 2, '0', STR_PAD_LEFT) }}</span>
-
-                                        <div>
-                                            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
-                                                Mempelai</p>
-                                            <p class="font-judul text-xl font-bold leading-snug text-[#0F3D2E]">
-                                                {{ $suami?->nama ?? '-' }} &amp; {{ $istri?->nama ?? '-' }}
-                                            </p>
-                                            <p class="mt-1 text-xs text-gray-500">Tercatat di
-                                                <span
-                                                    class="font-semibold text-gray-700">{{ $h->arsip->kua->nama ?? '-' }}</span>
-                                            </p>
-                                        </div>
-
-                                        <div class="col-start-2 sm:col-start-3 sm:text-right">
-                                            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-gray-400">
-                                                Tanggal akad</p>
-                                            <p class="text-sm font-semibold text-gray-900">
-                                                {{ $h->tgl_akad ? $h->tgl_akad->translatedFormat('j F Y') : '-' }}
-                                            </p>
-                                        </div>
+                                    <li class="border-t border-[#0F3D2E]/20 py-7 last:pb-0">
+                                        <dl class="space-y-5">
+                                            @foreach (['Suami' => $suami, 'Istri' => $istri] as $peran => $mempelai)
+                                                <div>
+                                                    <dt class="text-sm font-bold text-[#55645C]">{{ $peran }}</dt>
+                                                    <dd class="font-display mt-1 break-words text-3xl leading-[1.05] sm:text-5xl">{{ $mempelai?->nama ?? '-' }}</dd>
+                                                </div>
+                                            @endforeach
+                                        </dl>
+                                        <dl class="mt-6 grid grid-cols-2 gap-4 border-t border-[#0F3D2E]/20 pt-5">
+                                            <div>
+                                                <dt class="text-sm text-[#55645C]">Tanggal akad</dt>
+                                                <dd class="text-lg font-bold">{{ $h->tgl_akad ? $h->tgl_akad->translatedFormat('j F Y') : '-' }}</dd>
+                                            </div>
+                                            <div>
+                                                <dt class="text-sm text-[#55645C]">Tercatat di</dt>
+                                                <dd class="text-lg font-bold">{{ $h->arsip->kua->nama ?? '-' }}</dd>
+                                            </div>
+                                        </dl>
                                     </li>
                                 @endforeach
-                            </ol>
+                            </ul>
 
                             @if ($hasil->count() >= 10)
-                                <p class="mt-4 text-xs text-gray-500">Hasil dibatasi 10 data.</p>
+                                <p class="mt-6 text-sm text-[#55645C]">Hasil dibatasi 10 data.</p>
                             @endif
-                        @endif
-                    </div>
-
-                    {{-- Cap muncul hanya bila ada catatan yang ditemukan --}}
-                    @if ($hasil !== null && $hasil->isNotEmpty())
-                        <x-cap
-                            class="pointer-events-none absolute -bottom-6 -right-3 h-28 w-28 -rotate-12 text-[#1B6B4A]/85 mix-blend-multiply" />
+                        </div>
                     @endif
                 </div>
+                </div>
             </div>
-        </div>
-    </section>
+        </section>
 
+        {{-- Daftar data lembaga --}}
+        <nav aria-label="Daftar data" class="mx-auto max-w-6xl px-5 pb-16 sm:px-8 sm:pb-28">
+            <h2 class="font-display text-3xl leading-none sm:text-5xl">Data lain yang bisa dilihat</h2>
+            <ul class="mt-8 grid border-t-2 border-[#0F3D2E] md:grid-cols-3">
+                @foreach ($daftarData as [$slug, $nama_data])
+                    <li class="border-b border-[#0F3D2E]/20 md:border-b-0 md:border-r md:last:border-r-0">
+                        <a href="{{ route('publik.daftar', $slug) }}"
+                            class="flex h-full items-center justify-between gap-4 py-5 transition-colors hover:bg-[#0F3D2E] hover:px-5 hover:text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-amber-400 md:flex-col-reverse md:items-start md:justify-end md:px-6 md:py-8 md:hover:px-6">
+                            <span class="text-lg font-bold">{{ $nama_data }}</span>
+                            <span class="font-display text-6xl leading-none tabular-nums md:text-8xl">{{ $jumlah[$slug] }}</span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            <p class="mt-3 text-sm text-[#55645C]">Angka menunjukkan jumlah data yang bisa dilihat publik.</p>
+        </nav>
+    </div>
 </x-publik-layout>
