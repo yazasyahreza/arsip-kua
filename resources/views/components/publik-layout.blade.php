@@ -76,7 +76,8 @@
         {{ $slot }}
     </main>
 
-    <footer id="kontak" class="scroll-mt-20 bg-[#0F3D2E] text-white">
+    <footer id="kontak" class="relative isolate scroll-mt-20 overflow-hidden bg-[#0F3D2E] text-white">
+        <x-pola-islami id="bintang-footer" />
         <div class="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
             @if ($petugasWa->isNotEmpty())
                 <div class="grid gap-8 lg:grid-cols-12 lg:gap-12">
